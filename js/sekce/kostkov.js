@@ -32,7 +32,8 @@
 // =====================================================================
 import * as THREE from 'three';
 import { vytvorTlacitko, vytvorPanel, pozadiPanelu, zaobleny, stitek } from '../ui.js';
-import { nactiDilnu, otevriDilnu, bunkyStromu, prumernaBarva, SILA_UROVNE } from './kostkov-dilna.js';
+import { nactiDilnu, otevriDilnu, bunkyStromu, prumernaBarva, SILA_UROVNE, opravDilnu } from './kostkov-dilna.js';
+import { vytvorSit } from './kostkov-sit.js';
 import { vytvorPostavy, sestavPostavu } from './kostkov-postavy.js';
 import * as zvuky from './kostkov-zvuky.js';
 import { vytvorRozhrani } from './kostkov-rozhrani.js';
@@ -234,8 +235,10 @@ export default {
     } catch (e) { seed = (Math.random() * 1e9) | 0; }
     const stav = () => JSON.stringify({ seed, zmeny: [...zmeny], hra, batoh, ovladani, zvuk: zvuky.jeZapnuto(), cas: +denCas.toFixed(4), zivoty, lista, slot: vybranySlot });
     let ulozCas = 0;
+    let sit = null;                                  // hra spolu (kostkov-sit.js)
     const uloz = () => {
       clearTimeout(ulozCas);
+      if (sit?.jeOnline()) return;                  // společný svět se ukládá do databáze, ne sem
       ulozCas = setTimeout(() => { try { localStorage.setItem(KLIC, stav()); } catch (e) {} }, 300);
     };
     const pocet = (id) => batoh[id] || 0;
@@ -532,6 +535,7 @@ export default {
     function nastavBlok(x, y, z, id) {
       setRaw(x, y, z, id); zmeny.set(x + ',' + y + ',' + z, id);
       prestavOkoli(x, z); uloz();
+      sit?.posliBlok(x, y, z, id);
     }
     generuj(); vycistiNezname(); postavVse();
     uloz();                                        // ať se svět při příštím otevření nezmění
@@ -935,6 +939,7 @@ export default {
       novySvet();
     }, { pismo: 60, naStred: true });
     function novySvet() {
+      if (sit?.jeOnline()) { ukazZpravu('Ve společném světě nejde začít nový svět. Nejdřív odejdi do svého světa.', false); return; }
       seed = (Math.random() * 1e9) | 0; zmeny = new Map(); batoh = {};
       generuj(); postavVse();
       naplnListu();
@@ -1008,11 +1013,17 @@ export default {
     let zavritDilnu = null, konec = false;
     function otevriDilnuHry() {
       if (zavritDilnu) return;
+      if (sit?.jeOnline() && !sit.jsemZakladatel()) { ukazZpravu('Ve společném světě mění Dílnu jen ten, kdo svět založil.', false); return; }
       if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
       zavritDilnu = otevriDilnu({
         dilna,
         zakladniBloky: [KMEN, LISTI, PRKNA, KAMEN, CIHLY, SKLO, PISEK, HLINA, TRAVA].map((id) => ({ id, n: BL[id].n, barva: BL[id].barva })),
-        priZavreni: (d, { novySvet }) => { zavritDilnu = null; if (konec) return; dilna = d; aplikujDilnu(novySvet); },
+        priZavreni: (d, { novySvet }) => {
+          zavritDilnu = null; if (konec) return;
+          dilna = d;
+          if (sit?.jeOnline()) { aplikujDilnu(false); sit.posliDilnu(dilna); if (novySvet) ukazZpravu('Ve společném světě nejde začít nový svět.', false); return; }
+          aplikujDilnu(novySvet); sit?.posliVzhled();
+        },
       });
     }
     function aplikujDilnu(novySvet) {
@@ -1040,7 +1051,7 @@ export default {
         rostouci.splice(i, 1);
         if (get(r.x, r.y, r.z) !== r.id || !BL[r.id]?.sazenice) continue;
         const dotcene = new Set();
-        const nastav = (X, Y, Z, id) => { setRaw(X, Y, Z, id); zmeny.set(X + ',' + Y + ',' + Z, id); dotcene.add(Math.floor(X / CH) + ',' + Math.floor(Z / CH)); };
+        const nastav = (X, Y, Z, id) => { setRaw(X, Y, Z, id); zmeny.set(X + ',' + Y + ',' + Z, id); dotcene.add(Math.floor(X / CH) + ',' + Math.floor(Z / CH)); sit?.posliBlok(X, Y, Z, id); };
         nastav(r.x, r.y, r.z, A);
         strom(r.x, r.y, r.z, BL[r.id].sazenice, nastav);
         for (const k of dotcene) { const [a, b] = k.split(',').map(Number); postavKus(a, b); }
@@ -1225,8 +1236,9 @@ export default {
     const pc = { yaw: 0, pitch: 0, klavesy: {} };
     let OKO = 1.5;                                            // výška očí nad nohama (bloky)
     let tretiOsoba = false;                                   // V = pohled zezadu, hráč vidí svou postavu
+    const mujHrac = () => (sit?.jeOnline() ? nactiDilnu().hrac : dilna.hrac);
     function nastavVelikostHrace() {
-      const v = dilna.hrac.velikost;
+      const v = mujHrac().velikost;
       VYSKA = 1.6 * v; SIRKA = 0.3 * Math.min(1, v); OKO = 1.5 * v;
     }
     nastavVelikostHrace();
@@ -1238,8 +1250,8 @@ export default {
         mapa.remove(avatar);
         avatar.traverse((o) => { o.geometry?.dispose(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach((x) => { x.map?.dispose(); x.dispose(); }); });
       }
-      avatar = sestavPostavu(dilna.hrac);
-      const jmeno = stitek(dilna.hrac.n, { sirka: 0.9, pismo: 40 });
+      avatar = sestavPostavu(mujHrac());
+      const jmeno = stitek(mujHrac().n, { sirka: 0.9, pismo: 40 });
       jmeno.position.y = avatar.userData.vyska + 0.4;
       avatar.add(jmeno);
       avatar.visible = false;
@@ -1416,6 +1428,83 @@ export default {
       priOtevreni: () => { if (document.pointerLockElement === el) document.exitPointerLock(); pc.klavesy = {}; mysDrzi = false; },
       priZavreni: () => { if (uvnitrPC()) zamkniMys(); },
     });
+
+    // ---------- hra spolu: ostatní hráči a společný svět ----------
+    const spoluhraci = new Map();                    // uid → { g, cil, r, faze, v }
+    const smerHrace = new THREE.Vector3();
+    function zrusSpoluhrace(uid) {
+      const h = spoluhraci.get(uid); if (!h) return;
+      mapa.remove(h.g);
+      h.g.traverse((o) => { o.geometry?.dispose(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach((x) => { x.map?.dispose(); x.dispose(); }); });
+      spoluhraci.delete(uid);
+    }
+    function aktualizujSpoluhrace(dt) {
+      for (const h of spoluhraci.values()) {
+        const p = h.g.position, pred = p.clone();
+        p.lerp(h.cil, Math.min(1, dt * 10));
+        let dr = h.r - h.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr));
+        h.g.rotation.y += dr * Math.min(1, dt * 10);
+        const rych = Math.hypot(p.x - pred.x, p.z - pred.z) / Math.max(dt, 1e-3);
+        h.faze += dt * (4 + rych * 2);
+        const kyv = rych > 0.3 ? Math.sin(h.faze) * 0.6 : 0;
+        const { nohy, ruce } = h.g.userData;
+        nohy[0].rotation.x = kyv; nohy[1].rotation.x = -kyv; ruce[0].rotation.x = -kyv; ruce[1].rotation.x = kyv;
+      }
+    }
+    const vytvorSitHry = () => vytvorSit({
+      dilna: () => dilna,
+      mujVzhled: () => nactiDilnu().hrac,
+      priOtevreni: () => { if (document.pointerLockElement === renderer.domElement) document.exitPointerLock(); pc.klavesy = {}; },
+      vstupDoSveta: ({ seed: s, zmeny: z, dilna: d, zakladatel }) => {
+        seed = s; zmeny = z; batoh = {}; zivoty = null;
+        if (d) dilna = opravDilnu(d);
+        registrujVlastni(); generuj(); vycistiNezname(); postavVse();
+        postavy.rozmisti(vsechnyPostavy(), seed); nastavVelikostHrace(); postavAvatar();
+        posledniJas = -1; rostouci.length = 0; naplnListu();
+        if (rezim === 'uvnitr') { najdiZem(NX / 2, NZ / 2); H.vel.set(0, 0, 0); }
+        prekresli();
+        ukazZpravu(zakladatel ? 'Společný svět je založený. Řekni ostatním kód!' : 'Jsi ve společném světě. Ahoj!', true);
+      },
+      zpetDoMehoSveta: () => {
+        let st = null; try { st = JSON.parse(localStorage.getItem(KLIC) || 'null'); } catch (e) {}
+        seed = st?.seed || (Math.random() * 1e9) | 0;
+        zmeny = new Map(st?.zmeny || []); batoh = st?.batoh || {}; zivoty = Number.isFinite(st?.zivoty) ? st.zivoty : null;
+        if (Array.isArray(st?.lista) && st.lista.length === 9) lista = st.lista;
+        dilna = nactiDilnu();
+        registrujVlastni(); generuj(); vycistiNezname(); postavVse();
+        postavy.rozmisti(vsechnyPostavy(), seed); nastavVelikostHrace(); postavAvatar();
+        posledniJas = -1; rostouci.length = 0; aktualizujVyber();
+        if (rezim === 'uvnitr') { najdiZem(NX / 2, NZ / 2); H.vel.set(0, 0, 0); }
+        prekresli();
+        ukazZpravu('Jsi zpátky ve svém světě.', true);
+      },
+      prijmiBlok: (x, y, z, id) => {
+        if (!uvnitr(x, y, z) || get(x, y, z) === id) return;
+        if (id && !BL[id]) return;                     // blok z návrhu, který ještě nedorazil
+        setRaw(x, y, z, id); zmeny.set(x + ',' + y + ',' + z, id); prestavOkoli(x, z);
+      },
+      prijmiDilnu: (d) => { dilna = opravDilnu(d); aplikujDilnu(false); ukazZpravu('Zakladatel změnil Dílnu.', true); },
+      hrac: (uid, data) => {
+        if (!data) { zrusSpoluhrace(uid); return; }
+        let h = spoluhraci.get(uid);
+        if (!h || h.v !== data.v) {                    // nový hráč nebo změnil vzhled
+          const stara = h?.g.position.clone();
+          zrusSpoluhrace(uid);
+          let vzhled = null; try { vzhled = opravDilnu({ hrac: JSON.parse(data.v) }).hrac; } catch (e) { vzhled = opravDilnu({}).hrac; }
+          const g = sestavPostavu(vzhled);
+          const jm = stitek(data.j || 'Hráč', { sirka: 0.9, pismo: 40 });
+          jm.position.y = g.userData.vyska + 0.4; g.add(jm);
+          mapa.add(g);
+          h = { g, cil: new THREE.Vector3(), r: 0, faze: 0, v: data.v };
+          if (stara) g.position.copy(stara); else g.position.set(data.x, data.y, data.z);
+          spoluhraci.set(uid, h);
+          posledniJas = -1;
+        }
+        h.cil.set(data.x || 0, data.y || 0, data.z || 0);
+        h.r = (data.r || 0) + Math.PI;
+      },
+    });
+    sit = vytvorSitHry();
 
     function ovladaniPC() {
       const k = pc.klavesy, fx = -Math.sin(pc.yaw), fz = -Math.cos(pc.yaw);
@@ -1651,6 +1740,15 @@ export default {
         aktualizujAvatar(dt);
         aktualizujDen(dt);
         aktualizujZivoty(dt);
+        aktualizujSpoluhrace(dt);
+        if (sit) {
+          sit.zobrazTlacitko(!vVR && !zavritDilnu && !rozhrani.jeOtevreno());
+          if (sit.jeOnline() && bylUvnitr) {             // pozici posílám, až jsem byl ve světě
+            let r = pc.yaw;
+            if (vVR) { camera.getWorldDirection(smerHrace); smerHrace.applyAxisAngle(OSA_Y, -otoceni); r = Math.atan2(-smerHrace.x, -smerHrace.z); }
+            sit.posliPozici({ x: H.pos.x, y: H.pos.y, z: H.pos.z, r });
+          }
+        }
         // postavičky: uvnitř světa reagují na hráče, na stole na místo, kam se ukazuje
         const kdeHrac = rezim === 'uvnitr' ? { x: H.pos.x, y: H.pos.y, z: H.pos.z }
           : posledniMireni ? { x: posledniMireni.x + .5, y: posledniMireni.y + 1, z: posledniMireni.z + .5 } : null;
@@ -1733,6 +1831,7 @@ export default {
         if (app.orbit) app.orbit.enabled = true;
         hud.remove();
         rozhrani.zrus();
+        sit?.zrus();
         scene.fog = null;
         camera.remove(vineta);
         vineta.geometry.dispose(); vineta.material.map.dispose(); vineta.material.dispose();
