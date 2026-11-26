@@ -12,11 +12,15 @@ import chemie from './chemie.js';
 import fyzika from './fyzika.js';
 import unikovka from './unikovka.js';
 import kostkov from './kostkov.js';
+import matematika from './matematika.js';
+import cestina from './cestina.js';
 
 export const SEKCE = [
   vesmir,
   chemie,
   fyzika,
+  matematika,
+  cestina,
   unikovka,
   kostkov,
 ];
