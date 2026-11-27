@@ -46,6 +46,7 @@ import { ukazTruhlu } from './kostkov-truhla.js';
 
 const NX = VELIKOST_SVETA, NZ = VELIKOST_SVETA, NY = 32, CH = 16, NCX = NX / CH, NCZ = NZ / CH, MORE = 9;
 const KLIC = 'vr-skola-kostkov-v1';
+const VERZE_PREZITI = 2;   // 2 = Přežití od doby ledové; starší uložené hry začnou Přežití znovu (stavby zůstanou)
 const PLOCHA = NX * NZ / 4096;                             // kolikrát je svět větší než původní 64 × 64
 const STUL = { y: 0.78, z: -0.9, meritko: 1.2 / NX };   // stůl se světem širokým 1,2 m
 const OTOCENI = Math.PI / 6;                               // gravitaci, skok a rychlost nastavují děti v Dílně (Pravidla)
@@ -368,7 +369,7 @@ export default {
     let zivotyNactene = null;
     let jidlo = 10, posledniJidlo = -1, dalsiHlad = 0, statek = {};
     let dozravani = [];
-    let objevy = new Set(), objevyTymu = new Set();
+    let objevy = new Set(), objevyTymu = new Set(), prezitiZnovu = false;
     let teplo = 10, dalsiZima = 0, teplotaPocit = 10, vPristresku = false, kontrolaTepla = 0, posledniTeplo = -1;
     let truhly = new Map(), ohne = new Map(), horeni = new Map();   // obsah truhel, kdy dohoří ohniště, požár   // co jsem objevil (sám / s týmem ve společném světě)
     let otazkyUcitele = {};                            // otázky upravené učitelem (z databáze), jinak výchozí                       // natrhané ovoce: [x, y, z, id listí, kdy dozraje (Date.now)]
@@ -394,6 +395,10 @@ export default {
         if (Array.isArray(s.programy)) programyNactene = s.programy;
         if (Array.isArray(s.objevy)) objevy = new Set(s.objevy.filter((x) => OBJEVY[x]));
         if (Number.isFinite(s.teplo)) teplo = Math.min(10, Math.max(0, s.teplo));
+        if (s.verzePreziti !== VERZE_PREZITI) {          // hra z dřívější verze: Přežití znovu od doby ledové
+          objevy = new Set(); batoh = {}; lista = Array(9).fill(null); statek = {}; teplo = 10; jidlo = 10; zivotyNactene = null;
+          prezitiZnovu = true;
+        }
         if (Array.isArray(s.truhly)) truhly = new Map(s.truhly.filter((t) => Array.isArray(t) && t[1] && typeof t[1] === 'object'));
         if (Array.isArray(s.ohne)) ohne = new Map(s.ohne.filter((t) => Array.isArray(t)));
         if (Array.isArray(s.dozravani)) dozravani = s.dozravani.filter((d) => Array.isArray(d) && d.length === 5).slice(0, 500);
@@ -401,7 +406,7 @@ export default {
       } else seed = (Math.random() * 1e9) | 0;
     } catch (e) { seed = (Math.random() * 1e9) | 0; }
     const stav = () => JSON.stringify({ seed, zmeny: [...zmeny], hra, batoh, ovladani, zvuk: zvuky.jeZapnuto(), cas: +denCas.toFixed(4), zivoty, lista, slot: vybranySlot, jidlo: +jidlo.toFixed(2), statek,
-      programy: mikro ? [...mikro.programy] : programyNactene, dozravani, objevy: [...objevy],
+      programy: mikro ? [...mikro.programy] : programyNactene, dozravani, objevy: [...objevy], verzePreziti: VERZE_PREZITI,
       teplo: +teplo.toFixed(2), truhly: [...truhly], ohne: [...ohne] });
     let ulozCas = 0;
     let sit = null;                                  // hra spolu (kostkov-sit.js)
@@ -1480,10 +1485,16 @@ export default {
     function novySvet() {
       if (sit?.jeOnline()) { ukazZpravu('Ve společném světě nejde začít nový svět. Nejdřív odejdi do svého světa.', false); return; }
       seed = (Math.random() * 1e9) | 0; zmeny = new Map(); batoh = {};
+      // nový svět = úplně od nuly: i objevy, statek, teplo, jídlo, truhly a ohně
+      objevy = new Set(); statek = {}; teplo = 10; jidlo = 10; zivoty = null; posledniJidlo = -1; posledniTeplo = -1;
+      truhly = new Map(); ohne = new Map(); horeni = new Map(); dozravani = [];
+      while (lezici.length) zrusLezici(0);
+      zavriKartu(); odlozeno = {};
       generuj(); postavVse();
       naplnListu();
       prekresli(); uloz();
       if (rezim === 'uvnitr') { najdiZem(NX / 2, NZ / 2); H.vel.set(0, 0, 0); }
+      ukazZpravu(hra === 'preziti' ? 'Nový svět: doba ledová, nemáš nic. Hodně štěstí!' : 'Nový svět je připravený.', true);
     }
     tlNovy.position.set(0.185, -0.235, 0);
     paleta.add(tlVyroba, tlZvuk, tlRezim, tlOvladani, tlHra, tlNovy);   // Dílna už na panelu není
@@ -3055,6 +3066,7 @@ export default {
     }
 
     nastavRezim('stul');
+    if (prezitiZnovu) { uloz(); setTimeout(() => ukazZpravu('Přežití je nové: začínáš znovu v době ledové bez ničeho. Tvoje stavby zůstaly.', true), 1500); }
     if (lista.every((x) => x == null)) naplnListu(); else aktualizujVyber();
     prekresli();
     // na brýlích (prohlížeč umí VR) je výchozí ovládání VR, jinde PC
