@@ -243,6 +243,11 @@ export function vytvorSit(api) {
       const priHraci = (s) => { if (s.key === uzivatel.uid) return; hraci.set(s.key, s.val()); api.hrac(s.key, s.val()); vykresli(); obnovTlacitko(); };
       odhlaseni.push(f.onChildAdded(hr, priHraci, () => {}), f.onChildChanged(hr, priHraci),
         f.onChildRemoved(hr, (s) => { hraci.delete(s.key); api.hrac(s.key, null); vykresli(); obnovTlacitko(); }));
+      // programy Mikrokostek
+      const pr = f.ref(f.db, `svety/${kod}/programy`);
+      const priProgramu = (s) => api.prijmiProgram?.(s.key.replace(/_/g, ','), s.val());
+      odhlaseni.push(f.onChildAdded(pr, priProgramu, () => {}), f.onChildChanged(pr, priProgramu),
+        f.onChildRemoved(pr, (s) => api.prijmiProgram?.(s.key.replace(/_/g, ','), null)));
       // učitel: zámek stavění, svolání, den a noc, zavření světa
       const prvni = { svolat: true, cas: true };
       odhlaseni.push(f.onValue(f.ref(f.db, `svety/${kod}/stav`), (s) => {
@@ -305,6 +310,11 @@ export function vytvorSit(api) {
   function posliBlok(x, y, z, id) {
     if (!svet || !fb) return;
     fb.set(fb.ref(fb.db, `svety/${svet.kod}/zmeny/${x}_${y}_${z}`), id).catch(() => {});
+  }
+  function posliProgram(klic, json) {
+    if (!svet || !fb) return;
+    const r = fb.ref(fb.db, `svety/${svet.kod}/programy/${klic.replace(/,/g, '_')}`);
+    (json ? fb.set(r, json) : fb.remove(r)).catch(() => {});
   }
   function posliDilnu(d) {
     if (!svet?.zakladatel || !fb) return;
@@ -427,7 +437,7 @@ export function vytvorSit(api) {
   zkusDrivejsiPrihlaseni();
 
   return {
-    posliBlok, posliDilnu, posliPozici, posliVzhled,
+    posliBlok, posliDilnu, posliPozici, posliVzhled, posliProgram,
     jeOnline: () => !!svet,
     jsemZakladatel: () => !!svet?.zakladatel,
     jsemSpravce: () => !!svet?.spravce,

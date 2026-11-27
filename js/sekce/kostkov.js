@@ -37,6 +37,10 @@ import { vytvorSit } from './kostkov-sit.js';
 import { vytvorPostavy, sestavPostavu } from './kostkov-postavy.js';
 import * as zvuky from './kostkov-zvuky.js';
 import { vytvorRozhrani } from './kostkov-rozhrani.js';
+import { blokyObvodu, tezbaObvodu, receptyObvodu, kresliDlazdiceObvodu, vytvorObvody, jeObvod, jeHradlo, typHradla, hradlo, bezStavu,
+  PALETA_OBVODU, VYP, VYP_ZAP, TLAC, TLAC_ZAP, MIKRO } from './kostkov-obvody.js';
+import { vytvorMikro } from './kostkov-mikro.js';
+import { otevriEditor } from './kostkov-programy.js';
 
 const NX = 128, NZ = 128, NY = 32, CH = 16, NCX = NX / CH, NCZ = NZ / CH, MORE = 9;
 const KLIC = 'vr-skola-kostkov-v1';
@@ -75,9 +79,10 @@ const BL = {
   [OBILI0 + 2]:  { n: 'Obilí – skoro',   t: [122, 122, 122], pevny: 0, kytka: 1, barva: '#9ab840' },
   [OBILI_ZRALE]: { n: 'Zralé obilí',     t: [123, 123, 123], pevny: 0, kytka: 1, barva: '#e0c050' },
 };
+Object.assign(BL, blokyObvodu());               // logické obvody a Mikrokostka (kostkov-obvody.js)
 // dlaždice 112–116 jsou kresby pece, postele a pochodně (posledního řádku atlasu se Dílna nedotkne)
 const PRVNI_REZERVOVANA = 112;
-const PALETA = [TRAVA, HLINA, KAMEN, PISEK, KMEN, LISTI, PRKNA, CIHLY, SKLO, UHLI_RUDA, ZELEZO_RUDA, TRUHLARNA, PEC, POCHODEN, POSTEL, POLE, PLOT, OBILI_ZRALE];   // + vlastní bloky, kytky a sazenice z Dílny
+const PALETA = [TRAVA, HLINA, KAMEN, PISEK, KMEN, LISTI, PRKNA, CIHLY, SKLO, UHLI_RUDA, ZELEZO_RUDA, TRUHLARNA, PEC, POCHODEN, POSTEL, POLE, PLOT, OBILI_ZRALE, ...PALETA_OBVODU];   // + vlastní bloky, kytky a sazenice z Dílny
 
 // ---------- režim Přežití: nástroje, těžba a výroba ----------
 // Na začátku je batoh prázdný. Rukou jde vytěžit dřevo, z něj se vyrobí
@@ -129,6 +134,7 @@ const TEZBA = {
   [OBILI0 + 2]:  { tvrdost: 0.1, dava: SEMINKA },
   [OBILI_ZRALE]: { tvrdost: 0.1, dava: OBILI, navic: [SEMINKA, 1], navicKolik: 2 },
 };
+Object.assign(TEZBA, tezbaObvodu());
 // kde = kde se recept vyrábí: 'ruka' (v batohu), 'truhlarna', 'pec'
 const RECEPTY = [
   { n: 'Prkna',         dava: [PRKNA, 4],        potreba: [[KMEN, 1]], kde: 'ruka' },
@@ -156,8 +162,9 @@ const RECEPTY = [
   { n: 'Smažené vejce', dava: [SMAZENE, 1],      potreba: [[VEJCE, 1], [KLACKY, 1]], kde: 'pec' },
   { n: 'Buchta',        dava: [BUCHTA, 1],       potreba: [[OBILI, 3], [VEJCE, 1], [MLEKO, 1]], kde: 'pec' },
 ];
+RECEPTY.push(...receptyObvodu({ KLACKY, KAMEN, UHLI, POCHODEN, ZELEZO }));
 for (const r of RECEPTY) if (!r.kde) r.kde = 'truhlarna';      // nástroje
-const PORADI_BATOHU = [KMEN, PRKNA, KLACKY, UHLI, ZELEZO, ZELEZO_RUDA, POCHODEN, TRUHLARNA, PEC, POSTEL, CHLEB, JABLKO, SMAZENE, BUCHTA, MLEKO, VEJCE, OBILI, SEMINKA, VLNA, PLOT, HLINA, PISEK, KAMEN, CIHLY, LISTI, SKLO];
+const PORADI_BATOHU = [KMEN, PRKNA, KLACKY, UHLI, ZELEZO, ZELEZO_RUDA, POCHODEN, TRUHLARNA, PEC, POSTEL, CHLEB, JABLKO, SMAZENE, BUCHTA, MLEKO, VEJCE, OBILI, SEMINKA, VLNA, PLOT, ...PALETA_OBVODU, HLINA, PISEK, KAMEN, CIHLY, LISTI, SKLO];
 const NAZVY_PREDMETU = { [KLACKY]: 'Klacky', [UHLI]: 'Uhlí', [ZELEZO]: 'Železo', [SEMINKA]: 'Semínka', [OBILI]: 'Obilí', [JABLKO]: 'Jablko',
   [CHLEB]: 'Chléb', [VEJCE]: 'Vejce', [SMAZENE]: 'Smažené vejce', [MLEKO]: 'Mléko', [VLNA]: 'Vlna', [BUCHTA]: 'Buchta' };
 const nazevPredmetu = (id) => NAZVY_PREDMETU[id] || NASTROJE[id]?.n || BL[id]?.n || '?';
@@ -185,7 +192,7 @@ function fbm(x, z, s) { let t = 0, amp = 1, f = 1, n = 0; for (let o = 0; o < 4;
 
 // ---------- textury (vlastní pixel art, 16 × 16 px) ----------
 // Atlas má 16 × 8 dlaždic: řádek 0 jsou bloky hry, od dlaždice 16 kresby z Dílny.
-const TS = 16, DLAZDIC = 16, RADKU = 8, PRVNI_VLASTNI = 16;
+const TS = 16, DLAZDIC = 16, RADKU = 16, PRVNI_VLASTNI = 16;   // dlaždice 128+ = obvody a Mikrokostka
 function vytvorAtlas() {
   const atlas = document.createElement('canvas'); atlas.width = TS * DLAZDIC; atlas.height = TS * RADKU;
   const actx = atlas.getContext('2d'); const img = actx.createImageData(atlas.width, TS);
@@ -248,6 +255,7 @@ export default {
     let seed = 1, zmeny = new Map();
     let zivotyNactene = null;
     let jidlo = 10, posledniJidlo = -1, dalsiHlad = 0, statek = {};
+    let programyNactene = [];                // programy Mikrokostek [[klíč, JSON], …]
     let stavbaZamcena = false;               // učitel ve společném světě zamkl stavění   // nasycení (0–10) a splněné úkoly statku
     let denCas = 0.1;                             // 0 = východ slunce, 0,25 = poledne, 0,5 = západ, 0,75 = půlnoc
     let hra = 'preziti', batoh = {};              // hra: 'preziti' nebo 'tvoreni'
@@ -266,10 +274,12 @@ export default {
         if (Number.isFinite(s.cas)) denCas = s.cas;
         if (Number.isFinite(s.zivoty)) zivotyNactene = s.zivoty;
         if (Number.isFinite(s.jidlo)) jidlo = Math.min(10, Math.max(0, s.jidlo));
+        if (Array.isArray(s.programy)) programyNactene = s.programy;
         if (s.statek && typeof s.statek === 'object') statek = s.statek;
       } else seed = (Math.random() * 1e9) | 0;
     } catch (e) { seed = (Math.random() * 1e9) | 0; }
-    const stav = () => JSON.stringify({ seed, zmeny: [...zmeny], hra, batoh, ovladani, zvuk: zvuky.jeZapnuto(), cas: +denCas.toFixed(4), zivoty, lista, slot: vybranySlot, jidlo: +jidlo.toFixed(2), statek });
+    const stav = () => JSON.stringify({ seed, zmeny: [...zmeny], hra, batoh, ovladani, zvuk: zvuky.jeZapnuto(), cas: +denCas.toFixed(4), zivoty, lista, slot: vybranySlot, jidlo: +jidlo.toFixed(2), statek,
+      programy: mikro ? [...mikro.programy] : programyNactene });
     let ulozCas = 0;
     let sit = null;                                  // hra spolu (kostkov-sit.js)
     const uloz = () => {
@@ -433,6 +443,7 @@ export default {
       kresliDlazdici(118, px((x, y) => y < 4 ? prkno(x, y) : (x <= 2 || x >= 13) ? '#6a4524' : y === 9 ? '#7a5530' : ''));
       kresliDlazdici(116, px((x, y) => (x === 7 || x === 8) && y >= 6 ? '#7a5530' : (y >= 2 && y <= 5 && x >= 6 && x <= 9) ? (y <= 3 ? '#ffe070' : '#ff9a20') : (y === 1 && (x === 7 || x === 8)) ? '#fff4b0' : ''));
     }
+    kresliDlazdiceObvodu(kresliDlazdici, hash);
     {                                                  // kresby statku: pole, obilí, plot
       const px = (fn) => { const a = []; for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) a.push(fn(x, y) || ''); return a; };
       kresliDlazdici(119, px((x, y) => (y % 4 < 2) ? (hash(x, y, 5) < 0.3 ? '#3a2412' : '#4a3018') : (hash(x, y, 6) < 0.3 ? '#7a5030' : '#6a4426')));
@@ -623,9 +634,10 @@ export default {
       for (const k of s) { const [a, b] = k.split(',').map(Number); postavKus(a, b); }
     }
     function nastavBlok(x, y, z, id) {
-      setRaw(x, y, z, id); zmeny.set(x + ',' + y + ',' + z, id);
+      const ulozit = jeObvod(id) ? bezStavu(id) : id;
+      setRaw(x, y, z, id); zmeny.set(x + ',' + y + ',' + z, ulozit);
       prestavOkoli(x, z); uloz();
-      sit?.posliBlok(x, y, z, id);
+      sit?.posliBlok(x, y, z, ulozit);
     }
     generuj(); vycistiNezname(); postavVse();
     uloz();                                        // ať se svět při příštím otevření nezmění
@@ -728,6 +740,52 @@ export default {
       } });
     const vsechnyPostavy = () => [...dilna.postavy, ...dilna.zvirata.map((z) => ({ ...z, zvire: true, rec: z.zvuk }))];
     postavy.rozmisti(vsechnyPostavy(), seed);
+    // ---------- logické obvody a Mikrokostky ----------
+    const mikro = vytvorMikro({
+      mapa, zvuky, jeNoc: () => jeNoc(),
+      hracBlizko: (x, y, z) => rezim === 'uvnitr' && Math.hypot(H.pos.x - x, H.pos.y + 1 - y, H.pos.z - z) < 3,
+      rekni: (t) => zvuky.rekni(t, 1.3, rezim === 'stul' ? 0.6 : 1),
+    });
+    for (const [k, j] of programyNactene) if (typeof k === 'string' && typeof j === 'string') mikro.programy.set(k, j);
+    const kusyKPrestaveni = new Set();
+    const obvody = vytvorObvody({
+      get: (x, y, z) => get(x, y, z), get zmeny() { return zmeny; }, jeNoc: () => jeNoc(), mikro,
+      nastavVzhled: (x, y, z, id) => { setRaw(x, y, z, id); kusyKPrestaveni.add(Math.floor(x / CH) + ',' + Math.floor(z / CH)); },
+    });
+    let casObvodu = 0;
+    function aktualizujObvody(dt) {
+      casObvodu += dt;
+      if (casObvodu >= 0.125) {                      // obvody počítám 8× za sekundu
+        casObvodu = 0;
+        const klice = new Set();
+        for (const [k, id] of zmeny) if (id === MIKRO) klice.add(k);
+        mikro.sync(klice);
+        obvody.krok();
+        for (const k of kusyKPrestaveni) { const [a, b] = k.split(',').map(Number); postavKus(a, b); }
+        kusyKPrestaveni.clear();
+      }
+      mikro.tik(dt);
+    }
+    // směr pohledu hráče ve světě (0 = −z, 1 = +x, 2 = +z, 3 = −x) – kam bude mířit výstup hradla
+    function smerPohledu() {
+      const d = new THREE.Vector3(); camera.getWorldDirection(d);
+      d.applyQuaternion(mapa.getWorldQuaternion(new THREE.Quaternion()).invert());
+      return Math.abs(d.x) > Math.abs(d.z) ? (d.x > 0 ? 1 : 3) : (d.z > 0 ? 2 : 0);
+    }
+    // editor programu (jen PC)
+    let zavritEditor = null;
+    function otevriProgram(h) {
+      if (renderer.xr.isPresenting) { ukazZpravu('Program se skládá na počítači. V brýlích ho spustíš stiskem kostky.', false); return; }
+      if (zavritEditor) return;
+      if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
+      pc.klavesy = {};
+      const kl = h.x + ',' + h.y + ',' + h.z;
+      zavritEditor = otevriEditor({
+        program: mikro.programy.get(kl) || null, nazev: 'Mikrokostka ' + kl.replace(/,/g, ' '),
+        priUlozeni: (json) => { mikro.nastavProgram(kl, json); sit?.posliProgram?.(kl, json); uloz(); ukazZpravu('Program běží. Stiskni kostku pravým tlačítkem.', true); },
+        priZavreni: () => { zavritEditor = null; },
+      });
+    }
     const rostouci = [];                     // zasazené sazenice, které za chvíli vyrostou
     function narazi() {
       const p = H.pos;
@@ -1382,6 +1440,7 @@ export default {
       const mokro = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]].some(([a, b, c]) => get(h.x + a, h.y + b, h.z + c) === VODA);
       zvuky.rozbiti(zvuky.materialBloku(h.id, BL));
       machni();
+      if (h.id === MIKRO) { const kl = h.x + ',' + h.y + ',' + h.z; mikro.nastavProgram(kl, null); sit?.posliProgram?.(kl, null); }
       if (hra !== 'preziti') pustUlomky(h, 10, 0.8);
       nastavBlok(h.x, h.y, h.z, mokro && h.y <= MORE ? VODA : A);
     }
@@ -1401,7 +1460,7 @@ export default {
         }
       }
       const h = trefBlok(ray);
-      const stanice = h && (h.id === TRUHLARNA || h.id === PEC || h.id === POSTEL);
+      const stanice = h && (h.id === TRUHLARNA || h.id === PEC || h.id === POSTEL || h.id === VYP || h.id === VYP_ZAP || h.id === TLAC || h.id === MIKRO);
       if (!stanice && JIDLO[vRuce] && hra === 'preziti') { jez(vRuce); return; }
       poloz(h);
     }
@@ -1424,6 +1483,15 @@ export default {
         ukazZpravu(h.id === PEC ? 'Pec: železo utavíš ve Výrobě.' : 'Truhlárna: nástroje vyrobíš ve Výrobě.', true);
         return;
       }
+      if (h.id === VYP || h.id === VYP_ZAP) {             // přepnout vypínač
+        nastavBlok(h.x, h.y, h.z, h.id === VYP ? VYP_ZAP : VYP); machni(); zvuky.klik?.(); return;
+      }
+      if (h.id === TLAC) {                                 // tlačítko: zapnuto na 1 sekundu
+        nastavBlok(h.x, h.y, h.z, TLAC_ZAP); machni(); zvuky.klik?.();
+        setTimeout(() => { if (get(h.x, h.y, h.z) === TLAC_ZAP) nastavBlok(h.x, h.y, h.z, TLAC); }, 1000);
+        return;
+      }
+      if (h.id === MIKRO) { mikro.stisk(h.x + ',' + h.y + ',' + h.z); machni(); zvuky.klik?.(); return; }
       if (h.id === POSTEL) {                               // „položit“ na postel = lehnout si
         if (jeNoc()) { preskocCas((1 - denCas) % 1); zvuky.rust(); ukazZpravu('Dobré ráno! Prospal jsi noc.', true); }
         else ukazZpravu('Spát se dá jen v noci.', false);
@@ -1453,16 +1521,18 @@ export default {
         const p = H.pos;
         if (x + 1 > p.x - SIRKA && x < p.x + SIRKA && z + 1 > p.z - SIRKA && z < p.z + SIRKA && y + 1 > p.y && y < p.y + VYSKA) return;
       }
-      const id = hra === 'tvoreni' ? (vybranyPredmet ?? PALETA[0]) : vybranyPredmet;
+      const vybrany = hra === 'tvoreni' ? (vybranyPredmet ?? PALETA[0]) : vybranyPredmet;
+      const id = jeHradlo(vybrany) ? hradlo(typHradla(vybrany), smerPohledu(), 0) : vybrany;   // hradlo míří výstupem od hráče
       if (id == null && lista[vybranySlot] != null) { ukazZpravu(nazevPredmetu(lista[vybranySlot]) + ' se nedá položit.', false); return; }
-      if (hra === 'preziti' && (!BL[id] || pocet(id) < 1)) { ukazZpravu('Nemáš co položit. Nejdřív něco vytěž.', false); return; }
+      if (hra === 'preziti' && (!BL[id] || pocet(vybrany) < 1)) { ukazZpravu('Nemáš co položit. Nejdřív něco vytěž.', false); return; }
       nastavBlok(x, y, z, id);
       machni();
       if (id === PLOT) statek.plot = 1;
+      if (id === MIKRO && !renderer.xr.isPresenting) setTimeout(() => otevriProgram({ x, y, z }), 60);   // nová Mikrokostka = rovnou program
       zvuky.polozeni(zvuky.materialBloku(id, BL));
       if (BL[id].sazenice) rostouci.push({ x, y, z, id, za: cas + 2.5 });
       if (hra === 'preziti') {
-        pridej(id, -1);
+        pridej(vybrany, -1);
         aktualizujVyber();
         prekresli(); uloz();
       }
@@ -1569,6 +1639,11 @@ export default {
     };
     const priKlavese = (e) => {
       zvuky.odemkni();
+      if (zavritEditor) return;                            // v editoru programu píše dítě do bloků
+      if (e.code === 'KeyP' && !rozhrani.jeOtevreno()) {   // P = program Mikrokostky, na kterou míříš
+        const h = zamceno ? trefBlok(paprsekStred()) : mysXY ? trefBlok(paprsekMysi(mysXY[0], mysXY[1])) : null;
+        if (h?.id === MIKRO) { otevriProgram(h); return; }
+      }
       if (rozhrani.jeOtevreno()) {                         // otevřený batoh: jen E / Esc ho zavře
         if (e.code === 'KeyE' || e.code === 'Escape') { e.preventDefault(); rozhrani.zavri(); }
         return;
@@ -1697,6 +1772,7 @@ export default {
       priOtevreni: () => { if (document.pointerLockElement === renderer.domElement) document.exitPointerLock(); pc.klavesy = {}; },
       vstupDoSveta: ({ seed: s, zmeny: z, dilna: d, zakladatel }) => {
         seed = s; zmeny = z; batoh = {}; zivoty = null; jidlo = 10; statek = {};
+        mikro.vycisti(); mikro.programy.clear();          // programy přijdou ze společného světa
         if (d) dilna = opravDilnu(d);
         registrujVlastni(); generuj(); vycistiNezname(); postavVse();
         postavy.rozmisti(vsechnyPostavy(), seed); nastavVelikostHrace(); postavAvatar();
@@ -1710,6 +1786,8 @@ export default {
         seed = st?.seed || (Math.random() * 1e9) | 0;
         zmeny = new Map(st?.zmeny || []); batoh = st?.batoh || {}; zivoty = Number.isFinite(st?.zivoty) ? st.zivoty : null;
         jidlo = Number.isFinite(st?.jidlo) ? st.jidlo : 10; statek = st?.statek || {};
+        mikro.vycisti(); mikro.programy.clear();
+        for (const [k, j] of st?.programy || []) if (typeof j === 'string') mikro.programy.set(k, j);
         if (Array.isArray(st?.lista) && st.lista.length === 9) lista = st.lista;
         dilna = nactiDilnu();
         registrujVlastni(); generuj(); vycistiNezname(); postavVse();
@@ -1719,6 +1797,7 @@ export default {
         prekresli();
         ukazZpravu('Jsi zpátky ve svém světě.', true);
       },
+      prijmiProgram: (kl, json) => { if (json === null || typeof json === 'string') mikro.nastavProgram(kl, json); },
       prijmiBlok: (x, y, z, id) => {
         if (!uvnitr(x, y, z) || get(x, y, z) === id) return;
         if (id && !BL[id]) return;                     // blok z návrhu, který ještě nedorazil
@@ -2157,6 +2236,7 @@ export default {
         aktualizujZivoty(dt);
         aktualizujHlad(dt);
         rustPoli();
+        aktualizujObvody(dt);
         aktualizujSpoluhrace(dt);
         if (sit) {
           sit.zobrazTlacitko(!vVR && !zavritDilnu && !rozhrani.jeOtevreno());
@@ -2260,6 +2340,7 @@ export default {
         scene.fog = null;
         camera.remove(vineta);
         zahodModelRuky(); drzak.parent?.remove(drzak);
+        zavritEditor?.(); mikro.vycisti();
         texPraskliny.forEach((t) => t.dispose()); geoUlomku.dispose(); matUlomku.forEach((m) => m.dispose());
         vineta.geometry.dispose(); vineta.material.map.dispose(); vineta.material.dispose();
         if (kameraPridana) scene.remove(camera);

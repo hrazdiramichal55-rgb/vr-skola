@@ -27,6 +27,12 @@
             ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 255"
           }
         },
+        "programy": {
+          "$blok": {
+            ".write": "auth != null && auth.token.email_verified == true && auth.token.email.endsWith('@zsostrovum.cz') && root.child('svety').child($kod).child('info').exists() && !root.child('svety').child($kod).child('zakazani').child(auth.uid).exists() && root.child('svety').child($kod).child('stav/zamceno').val() != true",
+            ".validate": "newData.isString() && newData.val().length <= 30000"
+          }
+        },
         "hraci": {
           "$uid": {
             ".write": "auth != null && auth.uid == $uid && (!newData.exists() || (auth.token.email_verified == true && auth.token.email.endsWith('@zsostrovum.cz') && root.child('svety').child($kod).child('info').exists() && !root.child('svety').child($kod).child('zakazani').child(auth.uid).exists() && (root.child('svety').child($kod).child('stav/uzavreno').val() != true || root.child('svety').child($kod).child('info/zakladatel').val() == auth.uid || auth.token.email.toLowerCase() == 'hrazdira@zsostrovum.cz')))"

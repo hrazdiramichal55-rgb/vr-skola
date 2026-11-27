@@ -21,6 +21,9 @@ Soubory `js/sekce/kostkov*.js`:
 - `kostkov-zvuky.js` – zvuky z Web Audio + české hlasy (speechSynthesis).
 - `kostkov-rozhrani.js` – PC rozhraní: lišta 9 políček, srdíčka, batoh (E), okna truhlárny a pece (pravé tlačítko).
 - `kostkov-sit.js` – hra spolu přes Firebase, role učitel/superadmin, správa světa (`spravaSveta`), záznam návštěv.
+- `kostkov-obvody.js` – logické obvody (informatika): vypínač, tlačítko, drát, lampa, čidlo noci, hradla & ≥1 =1 NE (id 150–195, dlaždice 128–155, atlas má 16 řádků). Hradlo má směr podle pohledu při položení (výstup vpředu, vstupy po stranách, NE vzadu). Ukládá se jen stav vypínačů a směr hradel, zapnutí drátů/lamp/hradel si počítá každý klient 8× za s.
+- `kostkov-mikro.js` – Mikrokostka (displej 5×5, události, vstup/výstup do obvodů); vlastní interpret JSON z Blockly (generátory, žádný eval). Programy v localStorage (`programy`) a ve společném světě `svety/{kod}/programy/{x_y_z}`.
+- `kostkov-programy.js` – blokový editor (Blockly 12.3.1 z jsdelivr, čeština, renderer zelos) + ukázkové programy. Jen na PC (klávesa P na Mikrokostce, nebo hned po položení).
 - `kostkov-konzole.html` (kořen repa) – konzole: superadmin přidává učitele, učitel zakládá a spravuje světy a vidí návštěvy (kdo, kdy, jak dlouho).
 - `firebase-pravidla.json` – pravidla Realtime Database; po změně je vložit ve Firebase → Realtime Database → Rules a Publish.
 
