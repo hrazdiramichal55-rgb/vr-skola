@@ -64,6 +64,8 @@ export const PRAVIDLA = {
   skok:      { n: 'Výška skoku', min: 3, max: 20, krok: 0.5, vychozi: 7, popis: 'Čím víc, tím výš skočíš' },
   rychlost:  { n: 'Rychlost chůze', min: 1, max: 10, krok: 0.2, vychozi: 2.6, popis: 'Bloků za sekundu' },
   tezba:     { n: 'Rychlost těžby', min: 0.25, max: 5, krok: 0.25, vychozi: 1, popis: '1 = normální · 5 = superrychlá' },
+  zima:      { n: 'Zima (teplota)', min: 0, max: 2, krok: 0.5, vychozi: 1, popis: 'Jak rychle ti je zima · 0 = bez zimy' },
+  pozar:     { n: 'Oheň se šíří', min: 0, max: 1, krok: 1, vychozi: 1, popis: '1 = oheň zapálí dřevo kolem · 0 = nešíří se' },
   hlad:      { n: 'Hlad', min: 0, max: 3, krok: 0.5, vychozi: 1, popis: 'Jak rychle dostaneš hlad · 0 = bez hladu · 1 = normální' },
   srdce:     { n: 'Počet srdíček (životy)', min: 0, max: 20, krok: 1, vychozi: 10, popis: 'Jen v Přežití · ubírá je pád z výšky a voda · 0 = bez životů' },
   delkaDne:  { n: 'Délka dne a noci (minuty)', min: 0, max: 20, krok: 1, vychozi: 6, popis: 'Kolik minut trvá celý den i s nocí · 0 = pořád den' },
@@ -95,10 +97,10 @@ export const ZVIRATA_STATKU = [
 
 // divoká zvířata: zraňují hráče v Přežití (do starších Dílen se doplní samy)
 export const ZVIRATA_DIVOCINA = [
-  { n: 'Medvěd', hlava: '#6b4a2e', telo: '#5a3c22', nohy: '#3a2614', velikost: 1.5, chovani: 'utoci', rychlost: 1.7, pocet: 3, hlas: 0.5, zvuk: 'Brumm!', produkt: '',
+  { n: 'Medvěd', hlava: '#6b4a2e', telo: '#5a3c22', nohy: '#3a2614', velikost: 1.5, chovani: 'utoci', rychlost: 1.7, pocet: 3, hlas: 0.5, zvuk: 'Brumm!', produkt: '', lovne: true,
     oblicej: nakresli((x, y) => (y < 3 && (x < 4 || x > 11)) ? '#3a2614' : ((x === 4 || x === 11) && y === 6) ? '#111111'
       : (y >= 9 && x >= 5 && x <= 10) ? ((y === 10 && (x === 7 || x === 8)) ? '#111111' : '#c8a070') : '#6b4a2e') },
-  { n: 'Žralok', hlava: '#7a8a9a', telo: '#6a7a8a', nohy: '#5a6a7a', velikost: 1.6, chovani: 'plave', rychlost: 2.2, pocet: 3, hlas: 0.6, zvuk: 'Chňap!', produkt: '',
+  { n: 'Žralok', hlava: '#7a8a9a', telo: '#6a7a8a', nohy: '#5a6a7a', velikost: 1.6, chovani: 'plave', rychlost: 2.2, pocet: 3, hlas: 0.6, zvuk: 'Chňap!', produkt: '', lovne: true,
     oblicej: nakresli((x, y) => ((x === 3 || x === 12) && y === 5) ? '#111111' : (y >= 10 && y <= 12) ? (x % 2 === y % 2 ? '#ffffff' : '#3a1a1a') : y > 12 ? '#e8eef4' : '#7a8a9a') },
 ];
 
@@ -108,6 +110,21 @@ export const OVOCNE_STROMY = [
   { n: 'Jabloň', kmen: 5, listi: 6, tvar: 'koule', vyska: 4, cetnost: 2, ovoce: 'jablko' },
   { n: 'Hrušeň', kmen: 5, listi: 6, tvar: 'koule', vyska: 5, cetnost: 1, ovoce: 'hruska' },
   { n: 'Švestka', kmen: 5, listi: 6, tvar: 'koule', vyska: 3, cetnost: 1, ovoce: 'svestka' },
+];
+
+// zvířata doby ledové: dají se ulovit (maso, kožešina, kosti)
+export const ZVIRATA_LEDOVE = [
+  { n: 'Sob', hlava: '#8a6a4a', telo: '#7a5a3a', nohy: '#4a3a2a', velikost: 1.1, chovani: 'utika', rychlost: 2.2, pocet: 4, hlas: 0.9, zvuk: 'Fuf!', produkt: '', lovne: true,
+    oblicej: nakresli((x, y) => (y < 3 && (x === 3 || x === 4 || x === 11 || x === 12)) ? '#d8c8a0' : ((x === 4 || x === 11) && y === 6) ? '#111111'
+      : (y >= 10 && x >= 6 && x <= 9) ? '#2a2a2a' : '#8a6a4a') },
+  { n: 'Mamut', hlava: '#6a4a2e', telo: '#5a3c22', nohy: '#3a2614', velikost: 2.2, chovani: 'chodi', rychlost: 0.8, pocet: 2, hlas: 0.4, zvuk: 'Tuuu!', produkt: '', lovne: true,
+    oblicej: nakresli((x, y) => ((x === 3 || x === 12) && y === 5) ? '#111111' : (y >= 9 && (x === 3 || x === 4 || x === 11 || x === 12)) ? '#f4eedc'
+      : (x >= 6 && x <= 9 && y >= 7) ? '#4a3020' : '#6a4a2e') },
+  { n: 'Zajíc', hlava: '#e8e4dc', telo: '#dcd8d0', nohy: '#c8c0b4', velikost: 0.4, chovani: 'utika', rychlost: 2.6, pocet: 5, hlas: 1.8, zvuk: 'Hop!', produkt: '', lovne: true,
+    oblicej: nakresli((x, y) => (y < 4 && (x === 5 || x === 10)) ? '#e8b0b0' : ((x === 4 || x === 11) && y === 7) ? '#111111' : (y === 10 && x >= 7 && x <= 8) ? '#d88a9a' : '#e8e4dc') },
+  { n: 'Vlk', hlava: '#8a8a8a', telo: '#6a6a6a', nohy: '#4a4a4a', velikost: 0.9, chovani: 'utoci', rychlost: 2, pocet: 3, hlas: 0.8, zvuk: 'Auuuu!', produkt: '', lovne: true,
+    oblicej: nakresli((x, y) => (y < 3 && (x < 4 || x > 11)) ? '#4a4a4a' : ((x === 4 || x === 11) && y === 6) ? '#f0d040'
+      : (y >= 9 && x >= 5 && x <= 10) ? (y === 12 ? '#ffffff' : '#bababa') : '#8a8a8a') },
 ];
 
 export function vychoziDilna() {
@@ -156,6 +173,7 @@ export function vychoziDilna() {
           : (y === 11 && (x === 6 || x === 9)) ? '#ffffff' : '#5a4436') },
       ...ZVIRATA_STATKU,
       ...ZVIRATA_DIVOCINA,
+      ...ZVIRATA_LEDOVE,
     ],
     hrac: { n: 'Já', hlava: '#f0c39a', telo: '#2f6fd6', ruce: '#f0c39a', nohy: '#333333', velikost: 1,
       oblicej: nakresli((x, y) => ((x === 5 || x === 10) && (y === 6 || y === 7)) ? '#222222'
@@ -199,7 +217,7 @@ export function opravDilnu(d) {
       n: text(p.n, 'Zvíře'), hlava: barva(p.hlava, '#c08850'), telo: barva(p.telo, '#c08850'), nohy: barva(p.nohy, '#6b4a2e'),
       velikost: cislo(p.velikost, 0.3, 2.5, 1), chovani: CHOVANI_ZVIRAT[p.chovani] ? p.chovani : 'chodi',
       rychlost: cislo(p.rychlost, 0.3, 5, 1.2), pocet: cislo(p.pocet, 0, 10, 3) | 0, hlas: cislo(p.hlas, 0.3, 2, 1), zvuk: typeof p.zvuk === 'string' ? p.zvuk.slice(0, 60) : '',
-      produkt: PRODUKTY[p.produkt] !== undefined ? p.produkt : '',
+      produkt: PRODUKTY[p.produkt] !== undefined ? p.produkt : '', lovne: !!p.lovne,
       oblicej: px(p.oblicej) })),
     hrac: (() => { const h = d.hrac && typeof d.hrac === 'object' ? d.hrac : v.hrac; return {
       n: text(h.n, 'Já', 24), hlava: barva(h.hlava, '#f0c39a'), telo: barva(h.telo, '#2f6fd6'), ruce: barva(h.ruce, '#f0c39a'),

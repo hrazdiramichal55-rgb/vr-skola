@@ -65,6 +65,33 @@
               "$id": {
                 ".write": "auth != null && root.child('svety').child($kod).child('tymy').child($t).child('clenove').child(auth.uid).exists()"
               }
+            },
+            "rano": {
+              ".write": "auth != null && root.child('svety').child($kod).child('tymy').child($t).child('clenove').child(auth.uid).exists()"
+            },
+            "dny": {
+              ".write": "auth != null && root.child('svety').child($kod).child('tymy').child($t).child('clenove').child(auth.uid).exists()",
+              ".validate": "newData.isNumber()"
+            }
+          }
+        },
+        "ohne": {
+          "$k": {
+            ".write": "auth != null && auth.token.email_verified == true && auth.token.email.endsWith('@zsostrovum.cz') && root.child('svety').child($kod).child('info').exists() && !root.child('svety').child($kod).child('zakazani').child(auth.uid).exists()",
+            ".validate": "!newData.exists() || newData.isNumber()"
+          }
+        },
+        "truhly": {
+          "$k": {
+            ".write": "auth != null && auth.token.email_verified == true && auth.token.email.endsWith('@zsostrovum.cz') && root.child('svety').child($kod).child('info').exists() && !root.child('svety').child($kod).child('zakazani').child(auth.uid).exists()",
+            ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 20000)"
+          }
+        },
+        "dary": {
+          "$uid": {
+            "$id": {
+              ".write": "auth != null && ((auth.uid == $uid && !newData.exists()) || (!data.exists() && newData.child('odUid').val() == auth.uid && auth != null && auth.token.email_verified == true && auth.token.email.endsWith('@zsostrovum.cz') && root.child('svety').child($kod).child('info').exists() && !root.child('svety').child($kod).child('zakazani').child(auth.uid).exists()))",
+              ".validate": "!newData.exists() || (newData.hasChildren(['od', 'odUid', 'id', 'n']) && newData.child('n').isNumber() && newData.child('n').val() > 0 && newData.child('n').val() <= 64)"
             }
           }
         }

@@ -96,14 +96,17 @@ export function vytvorRozhrani(api) {
     const s = api.stav();
     zablesk.style.opacity = s.zablesk.toFixed(2);
     kriz.hidden = !!stanice;
-    const klic = JSON.stringify([s.lista, s.vybranySlot, s.lista.map((id) => (id == null ? 0 : api.pocet(id))), s.zivoty, s.maxZivotu, s.jidlo, s.maxJidla, s.hodiny, s.text, s.textTrida, s.tvoreni]);
+    const klic = JSON.stringify([s.lista, s.vybranySlot, s.lista.map((id) => (id == null ? 0 : api.pocet(id))), s.zivoty, s.maxZivotu, s.jidlo, s.maxJidla, s.teplo, s.maxTepla, s.mista, s.hodiny, s.text, s.textTrida, s.tvoreni]);
     if (klic === posledni) return;
     posledni = klic;
     s.lista.forEach((id, i) => { naplnSlot(sloty[i], id, s.tvoreni ? 0 : api.pocet(id)); sloty[i].classList.toggle('on', i === s.vybranySlot); });
     srdce.innerHTML = (s.maxZivotu ? Array.from({ length: s.maxZivotu }, (_, i) =>
       `<span style="color:${i < s.zivoty ? '#ff4a5a' : 'rgba(255,255,255,.3)'}">♥</span>`).join('') : '')
       + (s.maxJidla ? '<span class="kr-jidlo" title="Jídlo – když dojde, máš hlad">' + Array.from({ length: s.maxJidla }, (_, i) =>
-        `<span style="opacity:${i < s.jidlo ? 1 : 0.25}">🍞</span>`).join('') + '</span>' : '');
+        `<span style="opacity:${i < s.jidlo ? 1 : 0.25}">🍞</span>`).join('') + '</span>' : '')
+      + (s.maxTepla ? '<span class="kr-jidlo" title="Teplo – když dojde, mrzneš">' + Array.from({ length: s.maxTepla }, (_, i) =>
+        (i < s.teplo ? '<span>🔥</span>' : '<span style="opacity:.6">❄</span>')).join('') + '</span>' : '')
+      + (s.mista ? '<span class="kr-jidlo" title="Místa v batohu">🎒 ' + s.mista + '</span>' : '');
     hodiny.textContent = s.hodiny;
     ukol.textContent = s.text;
     ukol.className = 'kr-ukol ' + (s.textTrida || '');
@@ -138,7 +141,6 @@ export function vytvorRozhrani(api) {
     const menu = document.createElement('div'); menu.className = 'kr-menu';
     const h = document.createElement('h2'); h.textContent = NAZVY_STANIC[stanice];
     menu.append(h,
-      tl('Dílna', () => { zavri(); api.akce.dilna(); }),
       tl(s.tvoreni ? 'Hra: Tvoření' : 'Hra: Přežití', () => api.akce.prepniHru()),
       tl(s.zvuk ? 'Zvuk: ano' : 'Zvuk: ne', () => api.akce.zvuk()),
       tl('Zpět ke stolu', () => { zavri(); api.akce.stul(); }),
