@@ -25,6 +25,7 @@ Soubory `js/sekce/kostkov*.js`:
 - `kostkov-mikro.js` – Mikrokostka (displej 5×5, události, vstup/výstup do obvodů); vlastní interpret JSON z Blockly (generátory, žádný eval). Programy v localStorage (`programy`) a ve společném světě `svety/{kod}/programy/{x_y_z}`.
 - `kostkov-programy.js` – blokový editor (Blockly 12.3.1 z jsdelivr, čeština, renderer zelos) + ukázkové programy. Jen na PC (klávesa P na Mikrokostce, nebo hned po položení).
 - `kostkov-hlas.js` – hlas přes WebRTC (peer-to-peer, signalizace `svety/{kod}/signal/{komu}`), zvuk podle vzdálenosti (do 14 bloků), mluví se držením Q / páčky ve VR; učitel: `stav/hlas`, `stav/rozhlas`, `stav/ztlumeni/{uid}`. Rychlé zprávy `ZPRAVY` (klávesa T) – jen hotové věty, žádný volný text.
+- Létání (F, `letani`) pro správce světa nebo v Tvoření; mapa světa (K, `prepniMapu`: malá/velká, klik = přelet pro toho, kdo smí létat).
 - Divoká zvířata: chování `utoci` (medvěd) a `plave` (žralok) v kostkov-postavy.js; zraňují jen v Přežití uvnitř světa (1 srdce), ranou (levé tlačítko / spoušť) utečou.
 - `kostkov-konzole.html` (kořen repa) – konzole: superadmin přidává učitele, učitel zakládá a spravuje světy a vidí návštěvy (kdo, kdy, jak dlouho).
 - `firebase-pravidla.json` – pravidla Realtime Database; po změně je vložit ve Firebase → Realtime Database → Rules a Publish.

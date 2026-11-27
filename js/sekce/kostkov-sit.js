@@ -408,7 +408,9 @@ export function vytvorSit(api) {
       tl(st.rozhlas === uzivatel.uid ? 'Vypnout rozhlas' : 'Mluvit ke všem (rozhlas)', proved(() => s.rozhlas(st.rozhlas === uzivatel.uid ? null : uzivatel.uid),
         st.rozhlas === uzivatel.uid ? 'Rozhlas vypnutý.' : 'Rozhlas: drž Q a uslyší tě všichni.'), st.rozhlas === uzivatel.uid ? 'zap' : ''));
     if (!st.hlas && st.rozhlas !== uzivatel.uid) r3.lastChild.disabled = true;
-    u.append(r1, r2, r3);
+    const r4 = el('div', '', 'ks-radek');
+    r4.append(tl('Mapa světa (K)', () => { zavriOkno(); api.otevriMapu?.(); }), tl('Létat (F)', () => { zavriOkno(); api.prepniLetani?.(); }));
+    u.append(r1, r2, r3, r4);
     const seznam = el('div', '', 'ks-seznam');
     for (const [uid, h] of hraci) {
       const ztl = !!st.ztlumeni?.[uid];

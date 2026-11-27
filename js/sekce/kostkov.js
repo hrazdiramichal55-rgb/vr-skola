@@ -1683,6 +1683,7 @@ export default {
       }
       pc.klavesy[e.code] = true;
       const n = +e.key, s = polozitelne();
+      if (e.code === 'KeyK') { prepniMapu(); return; }
       if (e.code === 'KeyT') { if (!sit?.otevriZpravy()) ukazZpravu('Rychlé zprávy fungují ve společném světě (Hrát spolu).', false); return; }
       if (e.code === 'KeyQ' && !e.repeat) { mluvKlavesou(true); return; }
       if (sit?.zpravyOtevrene() && /^Digit\d$/.test(e.code)) { sit.zpravaKlavesou(+e.code.slice(5)); return; }
@@ -1693,6 +1694,7 @@ export default {
       if (e.code === 'Space') e.preventDefault();
       if (e.code === 'KeyE') rozhrani.otevri('batoh');
       if (e.code === 'KeyV') tretiOsoba = !tretiOsoba;
+      if (e.code === 'KeyF') prepniLetani();
     };
     const priPusteniKlavesy = (e) => { pc.klavesy[e.code] = false; if (e.code === 'KeyQ') mluvKlavesou(false); };
     // mluvení: PC drží Q, VR drží stisknutou páčku
@@ -1900,6 +1902,8 @@ export default {
         }
       },
       mojeZprava: (t) => ukazZpravu('Ty: ' + t, true),
+      otevriMapu: () => prepniMapu(2),
+      prepniLetani: () => { if (rezim !== 'uvnitr') nastavRezim('uvnitr'); prepniLetani(); },
       jdiZa: (x, y, z, j) => {
         if (rezim !== 'uvnitr') { ukazZpravu('Nejdřív vstup do světa.', false); return; }
         H.pos.set(x + 1, y, z); H.vel.set(0, 0, 0);
@@ -1920,9 +1924,10 @@ export default {
         if (k.KeyD || k.ArrowRight) { mx -= fz; mz += fx; }
       }
       const delka = Math.hypot(mx, mz);
-      const rychlost = pravidla().rychlost * (k.ShiftLeft || k.ShiftRight ? 1.7 : 1);
+      const rychlost = pravidla().rychlost * (letani ? 3.5 : 1) * (k.ShiftLeft || k.ShiftRight ? 1.7 : 1);
+      stoupani = letani ? ((k.Space ? 1 : 0) - (k.KeyC ? 1 : 0)) * pravidla().rychlost * 2.5 : 0;
       if (delka) pohyb.set(mx / delka * rychlost, 0, mz / delka * rychlost); else pohyb.set(0, 0, 0);
-      if (ovlada && k.Space && H.zem) { H.vel.y = pravidla().skok; zvuky.skok(); }
+      if (ovlada && k.Space && H.zem && !letani) { H.vel.y = pravidla().skok; zvuky.skok(); }
       // kamera stojí v očích hráče, orbit jen otočí pohled k bodu před ním
       const cp = Math.cos(pc.pitch);
       const smer = new THREE.Vector3(-Math.sin(pc.yaw) * cp, Math.sin(pc.pitch), -Math.cos(pc.yaw) * cp);
@@ -2118,7 +2123,7 @@ export default {
             camera.getWorldDirection(vpred); vpred.y = 0; vpred.normalize();
             vpravo.set(-vpred.z, 0, vpred.x);
             pohyb.copy(vpred).multiplyScalar(-osaY).addScaledVector(vpravo, osaX).applyAxisAngle(OSA_Y, -otoceni);
-            const k = pravidla().rychlost * Math.min(1, Math.hypot(osaX, osaY));
+            const k = pravidla().rychlost * (letani ? 3.5 : 1) * Math.min(1, Math.hypot(osaX, osaY));
             if (pohyb.lengthSq() > 0) pohyb.normalize().multiplyScalar(k);
             jdu = Math.hypot(osaX, osaY);
           } else if (rezim === 'uvnitr') pohyb.set(0, 0, 0);
@@ -2130,7 +2135,8 @@ export default {
             else { otoceniStolu -= doStran * OTOCENI; svet.rotation.y = otoceniStolu; }
           }
           if (doStran === 0) { drzeno.set('otoc1', false); drzeno.set('otoc-1', false); }
-          if (rezim === 'uvnitr' && osaY < -0.7 && H.zem) { H.vel.y = pravidla().skok; zvuky.skok(); }
+          if (letani) stoupani = Math.abs(osaY) > 0.3 ? -osaY * pravidla().rychlost * 2.5 : 0;
+          else if (rezim === 'uvnitr' && osaY < -0.7 && H.zem) { H.vel.y = pravidla().skok; zvuky.skok(); }
         }
       }
       return jdu;
@@ -2208,14 +2214,101 @@ export default {
       if (zmena) uloz();
     }
 
+    // ---------- mapa světa (K: malá v rohu → velká → vypnuto) ----------
+    const CSS_MAPY = `.km{position:fixed;z-index:40;background:rgba(10,14,22,.85);border:2px solid #4a5a78;border-radius:12px;padding:8px;font:600 13px system-ui,sans-serif;color:#fff}
+.km[hidden]{display:none!important}
+.km.mala{top:56px;right:14px;width:200px}
+.km.velka{inset:0;margin:auto;width:min(92vw,86vh);height:fit-content;padding:12px}
+.km canvas{display:block;width:100%;aspect-ratio:1;image-rendering:pixelated;border-radius:8px;cursor:default}
+.km.velka.klik canvas{cursor:crosshair}
+.km p{margin:6px 0 0;color:#c9d6ea}`;
+    const stylMapy = document.createElement('style'); stylMapy.textContent = CSS_MAPY;
+    const obalMapy = document.createElement('div'); obalMapy.className = 'km mala'; obalMapy.hidden = true;
+    const platnoMapy = document.createElement('canvas'); platnoMapy.width = platnoMapy.height = NX * 2;
+    platnoMapy.setAttribute('role', 'img'); platnoMapy.setAttribute('aria-label', 'Mapa světa s hráči');
+    const popisMapy = document.createElement('p');
+    obalMapy.append(platnoMapy, popisMapy);
+    document.body.append(stylMapy, obalMapy);
+    let rezimMapy = 0, terenMapy = null, terenCas = -99, dalsiMapa = 0;   // 0 vypnuto, 1 malá, 2 velká
+    function prepniMapu(na) {
+      rezimMapy = na ?? (rezimMapy + 1) % 3;
+      obalMapy.hidden = rezimMapy === 0;
+      obalMapy.className = 'km ' + (rezimMapy === 2 ? 'velka' : 'mala') + (rezimMapy === 2 && muzeLetat() ? ' klik' : '');
+      popisMapy.textContent = rezimMapy === 2 ? (muzeLetat() ? 'Klikni do mapy a přeletíš tam. K = zavřít.' : 'Žlutá šipka jsi ty, modré tečky ostatní hráči. K = zavřít.') : 'K = větší mapa';
+      if (rezimMapy === 2 && document.pointerLockElement === renderer.domElement) document.exitPointerLock();
+      terenCas = -99; dalsiMapa = 0;
+    }
+    function nakresliTeren() {                     // barvy nejvyšších bloků, stínované podle výšky
+      const c = document.createElement('canvas'); c.width = c.height = NX;
+      const ctx = c.getContext('2d'), img = ctx.createImageData(NX, NZ);
+      const vyska = new Int16Array(NX * NZ), barva = new THREE.Color();
+      for (let z = 0; z < NZ; z++) for (let x = 0; x < NX; x++) {
+        let y = NY - 1; while (y > 0 && !get(x, y, z)) y--;
+        vyska[z * NX + x] = y;
+        const id = get(x, y, z);
+        barva.set(BL[id]?.barva || '#000000');
+        const sousedni = x > 0 ? vyska[z * NX + x - 1] : y;
+        const st = Math.min(1.25, Math.max(0.6, 0.75 + y / NY * 0.4 + (y - sousedni) * 0.08));
+        const o = (z * NX + x) * 4;
+        img.data[o] = Math.min(255, barva.r * 255 * st); img.data[o + 1] = Math.min(255, barva.g * 255 * st); img.data[o + 2] = Math.min(255, barva.b * 255 * st); img.data[o + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      return c;
+    }
+    function aktualizujMapu() {
+      if (!rezimMapy || cas < dalsiMapa) return;
+      dalsiMapa = cas + 0.25;
+      if (cas - terenCas > 6) { terenMapy = nakresliTeren(); terenCas = cas; }
+      const ctx = platnoMapy.getContext('2d'), k = platnoMapy.width / NX;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(terenMapy, 0, 0, platnoMapy.width, platnoMapy.height);
+      ctx.font = `600 ${rezimMapy === 2 ? 14 : 18}px system-ui, sans-serif`; ctx.textAlign = 'center';
+      for (const h of spoluhraci.values()) {
+        const x = h.g.position.x * k, y = h.g.position.z * k;
+        ctx.fillStyle = h.mluvi ? '#ff5a3c' : '#8fc3ff'; ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.strokeText(h.j || 'Hráč', x, y - 10); ctx.fillText(h.j || 'Hráč', x, y - 10);
+      }
+      // já: šipka ve směru pohledu
+      let r = pc.yaw;
+      if (renderer.xr.isPresenting) { camera.getWorldDirection(smerHrace); smerHrace.applyAxisAngle(OSA_Y, -otoceni); r = Math.atan2(-smerHrace.x, -smerHrace.z); }
+      ctx.save(); ctx.translate(H.pos.x * k, H.pos.z * k); ctx.rotate(-r);
+      ctx.fillStyle = '#ffd36b'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(8, 8); ctx.lineTo(0, 4); ctx.lineTo(-8, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+    platnoMapy.addEventListener('click', (e) => {
+      if (rezimMapy !== 2 || !muzeLetat()) return;
+      const b = platnoMapy.getBoundingClientRect();
+      const x = Math.floor((e.clientX - b.left) / b.width * NX), z = Math.floor((e.clientY - b.top) / b.height * NZ);
+      if (x < 0 || z < 0 || x >= NX || z >= NZ) return;
+      let y = NY - 1; while (y > 0 && !get(x, y, z)) y--;
+      if (rezim !== 'uvnitr') nastavRezim('uvnitr');
+      H.pos.set(x + 0.5, y + 1, z + 0.5); H.vel.set(0, 0, 0);
+      while (narazi() && H.pos.y < NY + 10) H.pos.y += 1;
+      ukazZpravu('Přeletěl(a) jsi na místo ' + x + ', ' + z + '.', true);
+      prepniMapu(1);
+    });
+
+    // létání: učitel ve společném světě nebo kdokoli v Tvoření (F); rychlé přesuny po velké mapě
+    let letani = false, stoupani = 0;
+    const muzeLetat = () => hra === 'tvoreni' || !!sit?.jsemSpravce();
+    function prepniLetani() {
+      if (!letani && !muzeLetat()) { ukazZpravu('Létat může učitel ve společném světě nebo kdokoli v Tvoření.', false); return; }
+      letani = !letani; H.vel.y = 0;
+      ukazZpravu(letani ? 'Létáš! Mezerník = nahoru, C = dolů, F = přistát.' : 'Přistáváš.', true);
+    }
+
     let krokuUjito = 0;
     function fyzika(dt) {
+      if (letani && !muzeLetat()) letani = false;
       const voda = get(Math.floor(H.pos.x), Math.floor(H.pos.y + .4), Math.floor(H.pos.z)) === VODA;
       const k = voda ? 0.55 : 1;
-      const zrychleni = Math.min(1, dt * (H.zem ? 12 : 4));
+      const zrychleni = Math.min(1, dt * (H.zem || letani ? 12 : 4));
       H.vel.x += (pohyb.x * k - H.vel.x) * zrychleni;
       H.vel.z += (pohyb.z * k - H.vel.z) * zrychleni;
-      if (voda) { H.vel.y -= 6 * dt; H.vel.y = Math.max(H.vel.y, -2.5); }
+      if (letani) { H.vel.y += (stoupani - H.vel.y) * zrychleni; if (H.pos.y > NY + 12) H.vel.y = Math.min(0, H.vel.y); }
+      else if (voda) { H.vel.y -= 6 * dt; H.vel.y = Math.max(H.vel.y, -2.5); }
       else { H.vel.y -= pravidla().gravitace * dt; H.vel.y = Math.max(H.vel.y, -30); }
       const predX = H.pos.x, predZ = H.pos.z, padani = H.vel.y;
       posunVodorovne('x', H.vel.x * dt);
@@ -2226,7 +2319,7 @@ export default {
           H.zem = true;
           if (padani < -9) zvuky.dopad();
           const bloku = padani * padani / (2 * pravidla().gravitace);   // z jaké výšky jsem spadl
-          if (bloku > 3.5) zran(Math.floor(bloku - 3), 'Au, to byl pád!');
+          if (bloku > 3.5 && !letani) zran(Math.floor(bloku - 3), 'Au, to byl pád!');
         }
         H.vel.y = 0;
       }
@@ -2315,6 +2408,7 @@ export default {
         rustPoli();
         aktualizujObvody(dt);
         stavejPostupne();
+        aktualizujMapu();
         aktualizujSpoluhrace(dt);
         if (sit) {
           sit.zobrazTlacitko(!vVR && !zavritDilnu && !rozhrani.jeOtevreno());
@@ -2437,6 +2531,7 @@ export default {
         camera.remove(vineta);
         zahodModelRuky(); drzak.parent?.remove(drzak);
         zavritEditor?.(); mikro.vycisti();
+        obalMapy.remove(); stylMapy.remove();
         texPraskliny.forEach((t) => t.dispose()); geoUlomku.dispose(); matUlomku.forEach((m) => m.dispose());
         vineta.geometry.dispose(); vineta.material.map.dispose(); vineta.material.dispose();
         if (kameraPridana) scene.remove(camera);
