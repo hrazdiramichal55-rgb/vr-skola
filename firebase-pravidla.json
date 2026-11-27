@@ -52,6 +52,21 @@
           "$uid": {
             ".write": "auth != null && auth.uid == $uid && (!newData.exists() || (auth.token.email_verified == true && auth.token.email.endsWith('@zsostrovum.cz') && root.child('svety').child($kod).child('info').exists() && !root.child('svety').child($kod).child('zakazani').child(auth.uid).exists() && (root.child('svety').child($kod).child('stav/uzavreno').val() != true || root.child('svety').child($kod).child('info/zakladatel').val() == auth.uid || auth.token.email.toLowerCase() == 'hrazdira@zsostrovum.cz')))"
           }
+        },
+        "tymy": {
+          "$t": {
+            "clenove": {
+              "$uid": {
+                ".write": "auth != null && auth.uid == $uid && auth.token.email_verified == true && auth.token.email.endsWith('@zsostrovum.cz') && root.child('svety').child($kod).child('info').exists() && !root.child('svety').child($kod).child('zakazani').child(auth.uid).exists()",
+                ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 20)"
+              }
+            },
+            "objevy": {
+              "$id": {
+                ".write": "auth != null && root.child('svety').child($kod).child('tymy').child($t).child('clenove').child(auth.uid).exists()"
+              }
+            }
+          }
         }
       }
     },
@@ -64,6 +79,13 @@
           ".write": "auth != null && auth.token.email_verified == true && auth.token.email.endsWith('@zsostrovum.cz') && root.child('svety').child($kod).child('info').exists() && ((!data.exists() && newData.child('uid').val() == auth.uid) || (data.exists() && data.child('uid').val() == auth.uid && newData.child('uid').val() == auth.uid))",
           ".validate": "newData.hasChildren(['uid', 'j', 'od', 'do']) && newData.child('j').isString() && newData.child('j').val().length <= 20"
         }
+      }
+    },
+    "otazky": {
+      ".read": "auth != null && auth.token.email_verified == true && auth.token.email.endsWith('@zsostrovum.cz')",
+      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'hrazdira@zsostrovum.cz' || root.child('ucitele').child(auth.token.email.toLowerCase().replace('.', ',')).exists())",
+      "$objev": {
+        ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 20000)"
       }
     }
   }

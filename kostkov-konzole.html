@@ -69,7 +69,8 @@ details summary{cursor:pointer;font-weight:600}
   <div id="obsah"><div class="karta"><p>Načítám…</p></div></div>
 </main>
 <script type="module">
-import { nactiFirebase, zjistiRoli, spravaSveta, zalozSvetUcitele, klicEmailu, krestniJmeno, DOMENA, SUPERADMIN, VELIKOST_SVETA } from './js/sekce/kostkov-sit.js';
+import { nactiFirebase, zjistiRoli, spravaSveta, zalozSvetUcitele, klicEmailu, krestniJmeno, DOMENA, SUPERADMIN, VELIKOST_SVETA, zebricek, VELIKOST_TYMU } from './js/sekce/kostkov-sit.js';
+import { OBJEVY, PORADI_OBJEVU, VEKY, PREDMETY } from './js/sekce/kostkov-objevy-data.js';
 import { nactiDilnu } from './js/sekce/kostkov-dilna.js';
 
 const $ = (s) => document.querySelector(s);
@@ -116,6 +117,7 @@ function vykresli() {
   const o = $('#obsah'); o.innerHTML = '';
   if (role.superadmin) o.append(kartaUcitelu());
   o.append(kartaSvetu());
+  o.append(kartaOtazek());
 }
 
 // ---------- superadmin: učitelé ----------
@@ -145,6 +147,56 @@ function kartaUcitelu() {
       seznam.append(st);
     }
   }, (e) => { seznam.textContent = 'Nejde načíst (' + e.message + ').'; }));
+  return k;
+}
+
+// ---------- otázky k objevům (cesta věků) ----------
+function kartaOtazek() {
+  const k = el('section', '', 'karta');
+  k.append(el('h2', 'Otázky k objevům'), el('p', 'Když žák v Přežití udělá objev (pazourek, měď, železo…), dostane jednu z otázek. Správná odpověď odemkne nové věci. Úpravy platí pro všechny společné světy.', 'mala'));
+  const volba = el('select'); volba.setAttribute('aria-label', 'Objev');
+  for (const id of PORADI_OBJEVU) { const op = el('option', VEKY[OBJEVY[id].vek].n + ' · ' + OBJEVY[id].n + ' (' + PREDMETY[OBJEVY[id].predmet] + ')'); op.value = id; volba.append(op); }
+  const seznam = el('div'), zprava = el('p', '', 'mala');
+  let otazky = [], ulozene = {};
+  const kresli = () => {
+    seznam.innerHTML = '';
+    otazky.forEach((q, i) => {
+      const box = el('div', '', 'svet');
+      const o = el('input'); o.value = q.o; o.placeholder = 'Otázka'; o.setAttribute('aria-label', 'Otázka ' + (i + 1)); o.style.width = '100%'; o.oninput = () => { q.o = o.value; };
+      box.append(el('b', 'Otázka ' + (i + 1)), o);
+      q.a.forEach((a, j) => {
+        const r = el('div', '', 'radek');
+        const rb = el('input'); rb.type = 'radio'; rb.name = 'spravna' + i; rb.checked = q.s === j; rb.setAttribute('aria-label', 'Správná odpověď ' + (j + 1)); rb.onchange = () => { q.s = j; };
+        const ai = el('input'); ai.value = a; ai.placeholder = 'Odpověď ' + (j + 1); ai.style.flex = '1'; ai.oninput = () => { q.a[j] = ai.value; };
+        r.append(rb, ai); box.append(r);
+      });
+      const v = el('input'); v.value = q.v || ''; v.placeholder = 'Vysvětlení po odpovědi'; v.style.width = '100%'; v.oninput = () => { q.v = v.value; };
+      box.append(el('span', 'Kolečko = správná odpověď. Vysvětlení se ukáže po odpovědi:', 'mala'), v, tl('Smazat otázku', () => { otazky.splice(i, 1); kresli(); }, 'nebezpecne'));
+      seznam.append(box);
+    });
+  };
+  const nacti = () => {
+    const id = volba.value;
+    otazky = JSON.parse(JSON.stringify(ulozene[id] || OBJEVY[id].otazky));
+    zprava.textContent = ulozene[id] ? 'Upravené učitelem.' : 'Výchozí otázky.';
+    kresli();
+  };
+  volba.onchange = nacti;
+  const r = el('div', '', 'radek');
+  r.append(volba, tl('Přidat otázku', () => { otazky.push({ o: '', a: ['', '', ''], s: 0, v: '' }); kresli(); }),
+    tl('Uložit', async () => {
+      const ok = otazky.filter((q) => q.o.trim() && q.a.every((a) => a.trim()));
+      if (!ok.length) { zprava.textContent = 'Vyplň aspoň jednu celou otázku se třemi odpověďmi.'; return; }
+      try { await f.set(f.ref(f.db, 'otazky/' + volba.value), JSON.stringify(ok)); zprava.textContent = 'Uloženo. Žáci dostanou nové otázky po příštím přihlášení.'; }
+      catch (e) { zprava.textContent = 'Nepovedlo se (' + (e.code || e.message) + ').'; }
+    }, 'hl'),
+    tl('Vrátit výchozí', async () => { if (!confirm('Vrátit výchozí otázky k tomuto objevu?')) return; await f.remove(f.ref(f.db, 'otazky/' + volba.value)).catch(() => {}); }));
+  k.append(r, zprava, seznam);
+  posluchaci.push(f.onValue(f.ref(f.db, 'otazky'), (sn) => {
+    ulozene = {};
+    sn.forEach((x) => { try { const v = JSON.parse(x.val()); if (Array.isArray(v)) ulozene[x.key] = v; } catch (e) {} });
+    nacti();
+  }, (e) => { zprava.textContent = 'Otázky nejde načíst (' + e.message + ').'; nacti(); }));
   return k;
 }
 
@@ -198,8 +250,23 @@ function kartaSveta(sv) {
   const navstevyEl = el('div');
   const mapa = el('canvas', null, 'mapa'); mapa.width = mapa.height = 520; mapa.setAttribute('role', 'img');
   const mapaObal = el('details'); mapaObal.append(el('summary', 'Mapa – kde žáci jsou'), mapa, el('p', 'Tečky jsou hráči, žlutě učitel. Červený kroužek = právě mluví. Mapa se mění živě.', 'mala'));
-  box.append(hlava, stavy, ovladani, el('p', 'Hráči právě ve světě:', 'mala'), hraciEl, zakazaniEl, mapaObal, navstevyEl);
-  let stav = {}, hraci = {}, zakazani = {}, info = {};
+  const tymyEl = el('div');
+  box.append(hlava, stavy, ovladani, el('p', 'Hráči právě ve světě:', 'mala'), hraciEl, zakazaniEl, tymyEl, mapaObal, navstevyEl);
+  let stav = {}, hraci = {}, zakazani = {}, info = {}, tymy = {};
+  function kresliTymy() {
+    tymyEl.innerHTML = '';
+    if (!stav.tymy) return;
+    const t = el('table'); t.innerHTML = '<thead><tr><th>Pořadí</th><th>Tým</th><th>Věk</th><th>Objevů</th><th>Členové</th></tr></thead>';
+    const b = el('tbody');
+    zebricek(tymy).forEach((x, i) => {
+      const tr = el('tr');
+      [String(i + 1) + '.', '● ' + x.n, x.vekN, String(x.objevu), x.clenu + '/' + VELIKOST_TYMU + (x.jmena.length ? ' – ' + x.jmena.join(', ') : '')].forEach((v, j) => { const td = el('td', v); if (j === 1) td.style.color = x.barva; tr.append(td); });
+      b.append(tr);
+    });
+    t.append(b);
+    const w = el('div', '', 'tabulka'); w.append(t);
+    tymyEl.append(el('p', 'Soutěž týmů:', 'mala'), w);
+  }
   const odhl = [];
   const chyba = (e) => alert('Nepovedlo se (' + (e.code || e.message) + ').');
   const akce = (fn) => () => fn().catch(chyba);
@@ -221,6 +288,7 @@ function kartaSveta(sv) {
       tl(stav.zamceno ? 'Odemknout stavění' : 'Zamknout stavění', akce(() => s.zamknout(!stav.zamceno)), stav.zamceno ? 'zap' : ''),
       svolat, tl('Den', akce(() => s.den(false))), tl('Noc', akce(() => s.den(true))),
       tl(stav.hlas ? 'Zakázat mikrofony' : 'Povolit mikrofony', akce(() => s.hlas(!stav.hlas)), stav.hlas ? 'zap' : ''),
+      tl(stav.tymy ? 'Vypnout soutěž týmů' : 'Zapnout soutěž týmů', akce(() => s.tymy(!stav.tymy)), stav.tymy ? 'zap' : ''),
       tl(stav.uzavreno ? 'Otevřít svět' : 'Zavřít svět', akce(() => s.zavrit(!stav.uzavreno)), stav.uzavreno ? 'zap' : ''),
       tl('Smazat svět', akce(async () => { if (confirm('Opravdu smazat svět ' + kod + '? Stavby i záznamy o návštěvách zmizí a nejde to vrátit.')) await s.smazat(sv.uid); }), 'nebezpecne'));
     hraciEl.innerHTML = '';
@@ -286,7 +354,8 @@ function kartaSveta(sv) {
   const r = (c) => f.ref(f.db, `svety/${kod}/${c}`);
   odhl.push(
     f.onValue(r('info'), (x) => { info = x.val() || {}; if (info.nazev) nadpis.textContent = info.nazev; kresliStav(); }, () => {}),
-    f.onValue(r('stav'), (x) => { stav = x.val() || {}; kresliStav(); }, () => {}),
+    f.onValue(r('stav'), (x) => { stav = x.val() || {}; kresliStav(); kresliTymy(); }, () => {}),
+    f.onValue(r('tymy'), (x) => { tymy = x.val() || {}; kresliTymy(); }, () => {}),
     f.onValue(r('hraci'), (x) => { hraci = x.val() || {}; kresliStav(); kresliMapu(); }, () => {}),
     f.onValue(r('zakazani'), (x) => { zakazani = x.val() || {}; kresliStav(); }, () => {}),
     f.onValue(f.ref(f.db, `navstevy/${kod}`), (x) => kresliNavstevy(x.val()), (e) => { navstevyEl.textContent = 'Návštěvy nejde načíst (' + e.message + ').'; }));

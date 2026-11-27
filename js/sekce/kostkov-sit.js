@@ -28,9 +28,24 @@ export const FIREBASE = {
   appId: '1:1070328484726:web:fea3ae27a28a3a7d90e057',
 };
 export const DOMENA = 'zsostrovum.cz';
-export const VELIKOST_SVETA = 256;                         // svět má VELIKOST × VELIKOST bloků (hra i konzole)
+export const VELIKOST_SVETA = 256;
+// týmy ve společném světě (soutěží, kdo dřív dojde dál v cestě věků); jména z Moravského krasu
+export const VYCHOZI_TYMY = [
+  { n: 'Mamuti', barva: '#d8913a' }, { n: 'Netopýři', barva: '#8a6ad8' }, { n: 'Krápníky', barva: '#4ab8d8' },
+  { n: 'Rysi', barva: '#d8c83a' }, { n: 'Sovy', barva: '#9aa4b4' }, { n: 'Medvědi', barva: '#a0603a' },
+];
+export const VELIKOST_TYMU = 5;
+// žebříček týmů: [{ id, n, barva, clenu, objevu, vek, vekN }] seřazený od nejlepšího
+export function zebricek(tymy) {
+  return Object.entries(tymy || {}).map(([id, t]) => {
+    const objevy = Object.keys(t.objevy || {}).filter((x) => OBJEVY[x]);
+    const vek = vekObjevu(new Set(objevy));
+    return { id, n: t.n, barva: t.barva, clenu: Object.keys(t.clenove || {}).length, jmena: Object.values(t.clenove || {}), objevu: objevy.length, vek, vekN: VEKY[vek].n };
+  }).sort((a, b) => b.vek - a.vek || b.objevu - a.objevu || a.n.localeCompare(b.n));
+}                         // svět má VELIKOST × VELIKOST bloků (hra i konzole)
 export const SUPERADMIN = 'hrazdira@zsostrovum.cz';       // stejný e-mail je napsaný v pravidlech databáze
 import { vytvorHlas, ZPRAVY } from './kostkov-hlas.js';
+import { VEKY, vekObjevu, OBJEVY } from './kostkov-objevy-data.js';
 export { ZPRAVY };
 const VERZE_SDK = '10.12.2';
 const ZNAKY_KODU = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';      // bez 0/O a 1/I, ať se nepletou
@@ -75,6 +90,18 @@ export function spravaSveta(kod) {
     hlas: (ano) => fb.set(r('stav/hlas'), !!ano),
     rozhlas: (uid) => fb.set(r('stav/rozhlas'), uid || null),
     ztlumit: (uid, ano) => fb.set(r('stav/ztlumeni/' + uid), ano ? true : null),
+    async tymy(ano, pocet = 4) {                      // zapne/vypne soutěž týmů; při zapnutí založí týmy, pokud nejsou
+      if (ano) {
+        const sn = await fb.get(r('tymy'));
+        if (!sn.exists()) {
+          const t = {};
+          VYCHOZI_TYMY.slice(0, pocet).forEach((x, i) => { t['t' + (i + 1)] = { n: x.n, barva: x.barva }; });
+          await fb.set(r('tymy'), t);
+        }
+      }
+      await fb.set(r('stav/tymy'), !!ano);
+    },
+    noveKolo: () => fb.get(r('tymy')).then((sn) => Promise.all(Object.keys(sn.val() || {}).map((t) => fb.remove(r('tymy/' + t + '/objevy'))))),
     async smazat(zakladatel) {
       await fb.remove(fb.ref(fb.db, `navstevy/${kod}`)).catch(() => {});
       if (zakladatel) await fb.remove(fb.ref(fb.db, `ucitelskeSvety/${zakladatel}/${kod}`)).catch(() => {});
@@ -162,6 +189,7 @@ export function vytvorSit(api) {
   let navsteva = null, tep = 0;    // záznam o připojení (kdo, kdy, jak dlouho)
   const hraci = new Map();         // uid → { data }
   let hlas = null, mluvimTed = false;
+  let tymy = {}, mujTym = null;    // týmy ve světě a můj tým
   let zakazani = {};               // uid → { j } (vidí jen správce)
 
   // ---------- přihlášení ----------
@@ -193,6 +221,12 @@ export function vytvorSit(api) {
     // do hry jen křestní jméno a první písmeno příjmení, e-mail se nikam neukládá
     jmeno = jmeno || krestniJmeno(u);
     role = await zjistiRoli(u);
+    try {                                            // otázky k objevům upravené učiteli (jinak výchozí)
+      const sn = await fb.get(fb.ref(fb.db, 'otazky'));
+      const o = {};
+      sn.forEach((x) => { try { const v = JSON.parse(x.val()); if (Array.isArray(v)) o[x.key] = v; } catch (e) {} });
+      api.nastavOtazky?.(o);
+    } catch (e) {}
   }
   async function odhlasit() {
     await opustSvet();
@@ -285,6 +319,14 @@ export function vytvorSit(api) {
         if (st.uzavreno && !svet.spravce) vyhozen('Učitel svět zavřel.');
         vykresli();
       }, () => {}));
+      // týmy: můj tým a jeho objevy, žebříček
+      odhlaseni.push(f.onValue(f.ref(f.db, `svety/${kod}/tymy`), (sn) => {
+        tymy = sn.val() || {};
+        mujTym = Object.keys(tymy).find((t) => tymy[t].clenove?.[uzivatel.uid]) || null;
+        api.objevyTymu?.(mujTym ? Object.keys(tymy[mujTym].objevy || {}) : []);
+        if (svet?.stav?.tymy && !mujTym && !svet.spravce && okno.hidden) { okno.hidden = false; }   // vyber si tým
+        vykresli(); obnovTlacitko();
+      }, () => {}));
       // vyhození a zablokování
       let prvniVyhozeni = true;
       odhlaseni.push(f.onValue(f.ref(f.db, `svety/${kod}/vyhozeni/${uzivatel.uid}`), (s) => {
@@ -324,7 +366,7 @@ export function vytvorSit(api) {
     await ulozHrace(api.stavHrace?.());                // batoh a srdíčka zůstanou ve světě na příště
     odhlaseni.forEach((f) => f()); odhlaseni = [];
     for (const uid of hraci.keys()) api.hrac(uid, null);
-    hraci.clear(); zakazani = {};
+    hraci.clear(); zakazani = {}; tymy = {}; mujTym = null;
     hlas?.zrus(); hlas = null; mluvimTed = false; ukazatelMic.hidden = true; menuZprav.hidden = true;
     clearInterval(tep);
     if (navsteva) { const n = navsteva; navsteva = null; try { await fb.set(fb.child(n, 'do'), fb.serverTimestamp()); await fb.onDisconnect(fb.child(n, 'do')).cancel(); } catch (e) {} }
@@ -374,6 +416,42 @@ export function vytvorSit(api) {
     }
     return 'ok';
   }
+  // objev mého týmu (ostatní ho dostanou přes posluchač týmů)
+  function zapisObjev(id) {
+    if (!svet || !fb || !mujTym) return false;
+    fb.set(fb.ref(fb.db, `svety/${svet.kod}/tymy/${mujTym}/objevy/${id}`), { kdo: jmeno, kdy: fb.serverTimestamp() }).catch(() => {});
+    return true;
+  }
+  async function pridejSeKTymu(t) {
+    try {
+      // nejdřív si přenesu svoje objevy do týmu, pak se odhlásím z ostatních týmů
+      await fb.set(fb.ref(fb.db, `svety/${svet.kod}/tymy/${t}/clenove/${uzivatel.uid}`), jmeno);
+      for (const jiny of Object.keys(tymy)) if (jiny !== t && tymy[jiny].clenove?.[uzivatel.uid]) await fb.remove(fb.ref(fb.db, `svety/${svet.kod}/tymy/${jiny}/clenove/${uzivatel.uid}`));
+      for (const id of api.mojeObjevy?.() || []) await fb.set(fb.ref(fb.db, `svety/${svet.kod}/tymy/${t}/objevy/${id}`), { kdo: jmeno, kdy: fb.serverTimestamp() }).catch(() => {});
+      api.zprava?.('Jsi v týmu ' + tymy[t].n + '!');
+    } catch (e) { chyba = 'Do týmu se nepodařilo přidat (' + (e.code || e.message) + ').'; }
+    vykresli();
+  }
+  function kresliTymy(p) {
+    if (!svet?.stav?.tymy || !Object.keys(tymy).length) return;
+    const zeb = zebricek(tymy);
+    const box = el('div', '', 'ks-ucitel');
+    box.style.borderColor = '#8fc3ff';
+    box.append(el('h3', mujTym ? 'Soutěž týmů – jsi v týmu ' + tymy[mujTym].n : 'Vyber si tým'));
+    if (!mujTym && !svet.spravce) box.append(el('p', 'Tým objevuje společně: co objeví jeden, umí všichni v týmu. Týmy soutěží, kdo dřív dojde dál v cestě věků.', 'ks-mala'));
+    const sez = el('div', '', 'ks-seznam');
+    zeb.forEach((t, i) => {
+      const r = el('div');
+      const jm = el('span'); jm.innerHTML = '';
+      const tecka = el('b', '● '); tecka.style.color = t.barva; jm.append(tecka, (i + 1) + '. ' + t.n + ' – ' + t.vekN + ' (' + t.objevu + ' objevů) · ' + t.clenu + '/' + VELIKOST_TYMU + (t.jmena.length ? ': ' + t.jmena.join(', ') : ''));
+      r.append(jm);
+      if (!svet.spravce && t.id !== mujTym) r.append(tl(t.clenu >= VELIKOST_TYMU ? 'Plno' : 'Přidat se', () => pridejSeKTymu(t.id), 'mala'));
+      if (t.clenu >= VELIKOST_TYMU && t.id !== mujTym) r.lastChild.disabled = true;
+      sez.append(r);
+    });
+    box.append(sez);
+    p.append(box);
+  }
   function posliZpravu(i) {
     menuZprav.hidden = true;
     if (!svet || !fb || !ZPRAVY[i]) return;
@@ -414,9 +492,12 @@ export function vytvorSit(api) {
       tl(st.rozhlas === uzivatel.uid ? 'Vypnout rozhlas' : 'Mluvit ke všem (rozhlas)', proved(() => s.rozhlas(st.rozhlas === uzivatel.uid ? null : uzivatel.uid),
         st.rozhlas === uzivatel.uid ? 'Rozhlas vypnutý.' : 'Rozhlas: drž Q a uslyší tě všichni.'), st.rozhlas === uzivatel.uid ? 'zap' : ''));
     if (!st.hlas && st.rozhlas !== uzivatel.uid) r3.lastChild.disabled = true;
+    const r5 = el('div', '', 'ks-radek');
+    r5.append(tl(st.tymy ? 'Vypnout soutěž týmů' : 'Zapnout soutěž týmů (4 týmy)', proved(() => s.tymy(!st.tymy), st.tymy ? 'Soutěž týmů je vypnutá.' : 'Týmy jsou zapnuté – žáci si vyberou tým.'), st.tymy ? 'zap' : ''));
+    if (st.tymy) r5.append(tl('Nové kolo (smazat objevy týmů)', proved(async () => { if (confirm('Smazat všechny objevy týmů a začít soutěž znovu?')) await s.noveKolo(); }, 'Nové kolo začíná.')));
     const r4 = el('div', '', 'ks-radek');
     r4.append(tl('Mapa světa (K)', () => { zavriOkno(); api.otevriMapu?.(); }), tl('Létat (F)', () => { zavriOkno(); api.prepniLetani?.(); }));
-    u.append(r1, r2, r3, r4);
+    u.append(r1, r2, r3, r5, r4);
     const seznam = el('div', '', 'ks-seznam');
     for (const [uid, h] of hraci) {
       const ztl = !!st.ztlumeni?.[uid];
@@ -475,6 +556,7 @@ export function vytvorSit(api) {
       p.append(el('p', svet.zakladatel ? 'Tvůj společný svět. Řekni žákům tento kód:' : `Jsi ve světě „${svet.info.nazev || svet.info.zakladatelJmeno}“. Kód:`));
       p.append(el('div', svet.kod, 'ks-kod'));
       if (svet.stav?.zamceno && !svet.spravce) p.append(el('p', 'Učitel teď zamkl stavění. Poslouchej učitele.', 'ks-chyba'));
+      kresliTymy(p);
       if (!svet.spravce) {
         const hr = el('div', '', 'ks-hraci');
         hr.append(el('span', jmeno + ' (ty)'));
@@ -507,6 +589,8 @@ export function vytvorSit(api) {
     jeOnline: () => !!svet,
     jsemZakladatel: () => !!svet?.zakladatel,
     jsemSpravce: () => !!svet?.spravce,
+    zapisObjev,
+    mujTym: () => (mujTym ? tymy[mujTym] : null),
     // obilí ve společném světě roste u jednoho hráče: toho s nejmenším uid mezi připojenými
     jsemPestitel: () => !!svet && [uzivatel.uid, ...hraci.keys()].sort()[0] === uzivatel.uid,
     ulozHrace,

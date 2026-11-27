@@ -181,7 +181,7 @@ export function vytvorRozhrani(api) {
     // pravý sloupec: výroba
     const vpravo = document.createElement('div'); vpravo.className = 'kr-sloupec';
     const h3c = document.createElement('h3');
-    h3c.textContent = stanice === 'batoh' ? 'Výroba z ruky' : stanice === 'truhlarna' ? 'Výroba na truhlárně' : 'Tavení v peci';
+    h3c.textContent = { batoh: 'Výroba z ruky', truhlarna: 'Výroba na truhlárně', pec: 'Tavení v tavicí peci', ohniste: 'Ohniště', vysokapec: 'Vysoká pec' }[stanice] || 'Výroba';
     vpravo.append(h3c);
     if (s.tvoreni) {
       const t = document.createElement('div'); t.className = 'kr-tip'; t.textContent = 'V Tvoření se nic vyrábět nemusí, všechny bloky máš vlevo.'; vpravo.append(t);
@@ -201,13 +201,17 @@ export function vytvorRozhrani(api) {
       }
       vpravo.append(sez);
       const t = document.createElement('div'); t.className = 'kr-tip';
-      t.textContent = stanice === 'batoh'
-        ? 'Nástroje, postel a pec se dělají na truhlárně: polož ji a klikni na ni pravým tlačítkem. Železo se taví v peci.'
-        : stanice === 'truhlarna' ? 'Prkna, klacky a pochodně si uděláš i v batohu (E).' : 'Na železo potřebuješ železnou rudu a uhlí.';
+      t.textContent = {
+        batoh: 'Vidíš jen to, co už umíš. Nové věci odemknou objevy (B = Kniha vědomostí). Stanice: truhlárna, ohniště, tavicí pec, vysoká pec – polož je a klikni na ně pravým tlačítkem.',
+        truhlarna: 'Prkna, klacky a kamenné nástroje si uděláš i v batohu (E).',
+        ohniste: 'Na ohništi se peče jídlo a z kmenů vzniká dřevěné uhlí.',
+        pec: 'Tavicí pec: z rudy a uhlí vznikne kov. Bronz = 3 měď + 1 cín.',
+        vysokapec: 'Vysoká pec je žhavější: taví železo a dělá ocel.',
+      }[stanice] || '';
       vpravo.append(t);
     }
     const ovl = document.createElement('div'); ovl.className = 'kr-tip';
-    ovl.textContent = 'Ovládání: WASD chůze · mezerník skok · Shift běh · levé tlačítko těžit · pravé položit (na truhlárně a peci otevřít) · 1–9 / kolečko lišta · E batoh · V vidím se · N čas · M zvuk';
+    ovl.textContent = 'Ovládání: WASD chůze · mezerník skok · Shift běh · levé tlačítko těžit · pravé položit (na truhlárně a peci otevřít) · 1–9 / kolečko lišta · E batoh · B kniha vědomostí · K mapa · V vidím se · N čas · M zvuk · H hudba';
     vpravo.append(ovl);
     telo.append(vlevo, vpravo);
     panel.append(telo);

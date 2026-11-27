@@ -30,6 +30,8 @@ Soubory `js/sekce/kostkov*.js`:
 - Vytěžené věci padají na zem (`pustPredmet`, `lezici`) a hráč je sebere, když k nim dojde (na stole jdou rovnou do batohu). Podetnutý kmen = celý strom padne (`kaceni`, jen když má listí).
 - Ovocné stromy (Dílna: pole `ovoce`, Jabloň/Hrušeň/Švestka): listí s ovocem 144–146, natrhání pravým tlačítkem, ovoce padá a za 2 min dozraje znovu (`dozravani`). Žebřík 147 (W/S, VR páčka).
 - Hudba v pozadí: generovaná v kostkov-zvuky.js (`hudbaTik`, nálada den/noc/jeskyně), klávesa H, tlačítko Zvuk přepíná zvuk i hudbu → jen zvuky → ticho.
+- Cesta věků (Přežití): `kostkov-objevy-data.js` (VEKY, OBJEVY s otázkami – čistá data, používá i konzole), `kostkov-objevy.js` (karta objevu PC/VR, Kniha vědomostí – klávesa B). Recepty mají `objev`; objev se nabídne, když hráč poprvé získá surovinu (`SPOUSTECE`, `PODMINKY`). Věky: kamenná (pazourek z písku, kamenné nástroje, ohniště), bronzová (měď, cín, tavicí pec, bronz 3:1), železná (vysoká pec, železo, ocel), elektřina (obvody). Nástroje drev*/kam*/zel* = kamenné/bronzové/ocelové. Stanice: truhlarna, ohniste, pec, vysokapec.
+- Týmy (společný svět): `svety/{kod}/tymy/{t}` {n, barva, clenove/{uid}, objevy/{id}}, zapíná učitel (`stav/tymy`), max 5 žáků, žebříček (`zebricek`). Otázky upravené učiteli: `otazky/{objev}` (JSON), editor v konzoli.
 - Divoká zvířata: chování `utoci` (medvěd) a `plave` (žralok) v kostkov-postavy.js; zraňují jen v Přežití uvnitř světa (1 srdce), ranou (levé tlačítko / spoušť) utečou.
 - `kostkov-konzole.html` (kořen repa) – konzole: superadmin přidává učitele, učitel zakládá a spravuje světy a vidí návštěvy (kdo, kdy, jak dlouho).
 - `firebase-pravidla.json` – pravidla Realtime Database; po změně je vložit ve Firebase → Realtime Database → Rules a Publish.
