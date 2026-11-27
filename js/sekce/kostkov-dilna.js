@@ -102,6 +102,14 @@ export const ZVIRATA_DIVOCINA = [
     oblicej: nakresli((x, y) => ((x === 3 || x === 12) && y === 5) ? '#111111' : (y >= 10 && y <= 12) ? (x % 2 === y % 2 ? '#ffffff' : '#3a1a1a') : y > 12 ? '#e8eef4' : '#7a8a9a') },
 ];
 
+// ovocné stromy: část listí nese ovoce, které padá a dá se natrhat (pravé tlačítko)
+export const OVOCE = { jablko: 'Jablka', hruska: 'Hrušky', svestka: 'Švestky' };
+export const OVOCNE_STROMY = [
+  { n: 'Jabloň', kmen: 5, listi: 6, tvar: 'koule', vyska: 4, cetnost: 2, ovoce: 'jablko' },
+  { n: 'Hrušeň', kmen: 5, listi: 6, tvar: 'koule', vyska: 5, cetnost: 1, ovoce: 'hruska' },
+  { n: 'Švestka', kmen: 5, listi: 6, tvar: 'koule', vyska: 3, cetnost: 1, ovoce: 'svestka' },
+];
+
 export function vychoziDilna() {
   return {
     verze: 1,
@@ -124,6 +132,7 @@ export function vychoziDilna() {
       { id: 100, n: 'Dub', kmen: 5, listi: 6, tvar: 'koule', vyska: 5, cetnost: 5 },
       { id: 101, n: 'Smrk', kmen: 5, listi: 6, tvar: 'smrk', vyska: 7, cetnost: 3 },
       { id: 102, n: 'Bříza', kmen: 20, listi: 6, tvar: 'koule', vyska: 6, cetnost: 3 },
+      ...OVOCNE_STROMY.map((s, i) => ({ id: 103 + i, ...s })),
     ],
     postavy: [
       { n: 'Robot Bob', hlava: '#9aa4b0', telo: '#5a6b80', ruce: '#9aa4b0', nohy: '#3a4452',
@@ -180,7 +189,7 @@ export function opravDilnu(d) {
     kytky: pole(d.kytky).filter((b) => b.id >= 60 && b.id <= 99).map((b) => ({ id: b.id | 0, n: text(b.n, 'Kytka'), cetnost: cislo(b.cetnost, 0, 10, 3), px: px(b.px) })),
     stromy: pole(d.stromy).filter((s) => s.id >= 100 && s.id <= 139).map((s) => ({
       id: s.id | 0, n: text(s.n, 'Strom'), kmen: s.kmen | 0, listi: s.listi | 0, tvar: TVARY[s.tvar] ? s.tvar : 'koule',
-      vyska: cislo(s.vyska, 2, 10, 5), cetnost: cislo(s.cetnost, 0, 10, 3) })),
+      vyska: cislo(s.vyska, 2, 10, 5), cetnost: cislo(s.cetnost, 0, 10, 3), ovoce: OVOCE[s.ovoce] ? s.ovoce : '' })),
     postavy: pole(d.postavy).slice(0, 12).map((p) => ({
       n: text(p.n, 'Postavička'), hlava: barva(p.hlava, '#f0c39a'), telo: barva(p.telo, '#2f6fd6'), ruce: barva(p.ruce, '#f0c39a'),
       nohy: barva(p.nohy, '#333333'), velikost: cislo(p.velikost, 0.4, 2.5, 1), chovani: CHOVANI[p.chovani] ? p.chovani : 'chodi',
@@ -198,6 +207,7 @@ export function opravDilnu(d) {
     pravidla: Object.fromEntries(Object.entries(PRAVIDLA).map(([k, p]) => [k, cislo(d.pravidla?.[k], p.min, p.max, p.vychozi)])),
     statek: d.statek ? 1 : 0,
     divocina: d.divocina ? 1 : 0,
+    sad: d.sad ? 1 : 0,
   };
 }
 
@@ -629,6 +639,7 @@ export function otevriDilnu({ dilna, zakladniBloky, priZavreni }) {
             pole('Kmen', vyber(s, 'kmen', moznostiBloku, z, true)),
             pole('Listí', vyber(s, 'listi', [[0, 'Žádné listí'], ...moznostiBloku], z, true)),
             pole('Tvar', vyber(s, 'tvar', Object.entries(TVARY), z)),
+            pole('Ovoce', vyber(s, 'ovoce', [['', 'Bez ovoce'], ...Object.entries(OVOCE)], z)),
             pole('Výška', posuvnik(s, 'vyska', 2, 10, 1, z, (v) => v + ' bloků')),
             pole('Jak často roste', posuvnik(s, 'cetnost', 0, 10, 1, zmena, (v) => v === 0 ? 'vůbec' : v + ' z 10'), 'Projeví se v novém světě'),
           ); return d; })(),

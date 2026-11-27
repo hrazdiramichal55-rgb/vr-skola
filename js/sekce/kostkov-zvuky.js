@@ -41,6 +41,50 @@ export function nastavZapnuto(z) {
 }
 export const jeZapnuto = () => zapnuto;
 
+// ---------- hudba v pozadí (vlastní, skládá se za běhu: klidné akordy a melodie) ----------
+// Nálada: 'den' (dur, svižnější), 'noc' (moll, pomalejší), 'jeskyne' (temné, řídké tóny).
+let hudbaZap = true;
+try { hudbaZap = localStorage.getItem('vr-skola-kostkov-hudba') !== '0'; } catch (e) {}
+let hudbaGain = null, dalsiDoba = 0, krokHudby = 0, melodieTon = 3;
+const STUPNICE = { den: [0, 2, 4, 7, 9, 12, 14, 16], noc: [0, 3, 5, 7, 10, 12, 15], jeskyne: [0, 2, 3, 7, 8, 12] };
+const AKORDY = { den: [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]], noc: [[0, 3, 7], [5, 8, 12], [3, 7, 10], [7, 10, 14]],
+  jeskyne: [[0, 7], [3, 10], [0, 7], [-2, 5]] };
+const ZAKLAD = { den: 60, noc: 57, jeskyne: 50 }, DOBA = { den: 0.42, noc: 0.55, jeskyne: 0.75 };
+export const jeHudba = () => hudbaZap;
+export function nastavHudbu(a) {
+  hudbaZap = !!a;
+  try { localStorage.setItem('vr-skola-kostkov-hudba', a ? '1' : '0'); } catch (e) {}
+  if (!a && hudbaGain && ctx) hudbaGain.gain.setTargetAtTime(0, ctx.currentTime, 0.2);
+}
+function notaHudby(midi, kdy, delka, hlas, typ) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = typ; o.frequency.value = 440 * 2 ** ((midi - 69) / 12);
+  g.gain.setValueAtTime(0.0001, kdy);
+  g.gain.linearRampToValueAtTime(hlas, kdy + Math.min(0.12, delka * 0.3));
+  g.gain.exponentialRampToValueAtTime(0.0001, kdy + delka);
+  o.connect(g).connect(hudbaGain); o.start(kdy); o.stop(kdy + delka + 0.05);
+}
+// volá hra každý snímek; noty se plánují kousek dopředu
+export function hudbaTik(nalada = 'den') {
+  if (!hudbaZap || !pripraveno()) return;
+  if (!hudbaGain) { hudbaGain = ctx.createGain(); hudbaGain.gain.value = 0.55; hudbaGain.connect(hlavni); }
+  hudbaGain.gain.setTargetAtTime(0.55, ctx.currentTime, 0.5);
+  const t = ctx.currentTime;
+  if (dalsiDoba < t) dalsiDoba = t + 0.1;
+  while (dalsiDoba < t + 0.6) {
+    const doba = DOBA[nalada] || DOBA.den, krok = krokHudby++, v = krok % 8;
+    const akord = AKORDY[nalada][Math.floor(krok / 8) % 4], z = ZAKLAD[nalada];
+    if (v === 0) akord.forEach((n) => notaHudby(z - 12 + n, dalsiDoba, doba * 8, 0.03, 'sine'));        // podkladový akord
+    if (v % 4 === 0) notaHudby(z - 24 + akord[0], dalsiDoba, doba * 3, 0.05, 'triangle');               // basa
+    if (Math.random() < (nalada === 'jeskyne' ? 0.28 : 0.6)) {                                          // melodie
+      const st = STUPNICE[nalada];
+      melodieTon = Math.max(0, Math.min(st.length - 1, melodieTon + Math.round((Math.random() - 0.5) * 3)));
+      notaHudby(z + st[melodieTon], dalsiDoba, doba * 1.6, 0.04, 'triangle');
+    }
+    dalsiDoba += doba;
+  }
+}
+
 const pripraveno = () => zapnuto && pripravit() && ctx.state === 'running';
 
 // --- stavební kameny ---

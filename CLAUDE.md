@@ -26,6 +26,10 @@ Soubory `js/sekce/kostkov*.js`:
 - `kostkov-programy.js` – blokový editor (Blockly 12.3.1 z jsdelivr, čeština, renderer zelos) + ukázkové programy. Jen na PC (klávesa P na Mikrokostce, nebo hned po položení).
 - `kostkov-hlas.js` – hlas přes WebRTC (peer-to-peer, signalizace `svety/{kod}/signal/{komu}`), zvuk podle vzdálenosti (do 14 bloků), mluví se držením Q / páčky ve VR; učitel: `stav/hlas`, `stav/rozhlas`, `stav/ztlumeni/{uid}`. Rychlé zprávy `ZPRAVY` (klávesa T) – jen hotové věty, žádný volný text.
 - Létání (F, `letani`) pro správce světa nebo v Tvoření; mapa světa (K, `prepniMapu`: malá/velká, klik = přelet pro toho, kdo smí létat).
+- Světlo (`svetlo`, `prepocitejSvetlo`): 15 pod nebem, svítící bloky 14, −2 na blok; podzemí bez pochodní je tma. Změna bloku přepočítá okolí ±7 (`prestavOblast`).
+- Vytěžené věci padají na zem (`pustPredmet`, `lezici`) a hráč je sebere, když k nim dojde (na stole jdou rovnou do batohu). Podetnutý kmen = celý strom padne (`kaceni`, jen když má listí).
+- Ovocné stromy (Dílna: pole `ovoce`, Jabloň/Hrušeň/Švestka): listí s ovocem 144–146, natrhání pravým tlačítkem, ovoce padá a za 2 min dozraje znovu (`dozravani`). Žebřík 147 (W/S, VR páčka).
+- Hudba v pozadí: generovaná v kostkov-zvuky.js (`hudbaTik`, nálada den/noc/jeskyně), klávesa H, tlačítko Zvuk přepíná zvuk i hudbu → jen zvuky → ticho.
 - Divoká zvířata: chování `utoci` (medvěd) a `plave` (žralok) v kostkov-postavy.js; zraňují jen v Přežití uvnitř světa (1 srdce), ranou (levé tlačítko / spoušť) utečou.
 - `kostkov-konzole.html` (kořen repa) – konzole: superadmin přidává učitele, učitel zakládá a spravuje světy a vidí návštěvy (kdo, kdy, jak dlouho).
 - `firebase-pravidla.json` – pravidla Realtime Database; po změně je vložit ve Firebase → Realtime Database → Rules a Publish.
