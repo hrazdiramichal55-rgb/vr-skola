@@ -14,6 +14,7 @@ import unikovka from './unikovka.js';
 import kostkov from './kostkov.js';
 import matematika from './matematika.js';
 import cestina from './cestina.js';
+import zemepis from './zemepis.js';
 
 export const SEKCE = [
   vesmir,
@@ -21,6 +22,7 @@ export const SEKCE = [
   fyzika,
   matematika,
   cestina,
+  zemepis,
   unikovka,
   kostkov,
 ];

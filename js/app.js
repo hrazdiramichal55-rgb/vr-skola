@@ -7,7 +7,8 @@
 //   koren        – Object3D se vším, co sekce zobrazuje
 //   cile()       – pole objektů, na které jde ukázat paprskem / myší
 //   kamera       – { pozice: [x,y,z], cil: [x,y,z] } pohled na PC
-//   priVyberu(objekt, ovladac)  – stisk spouště / kliknutí na objekt
+//   priVyberu(objekt, ovladac, zasah) – stisk spouště / kliknutí na objekt
+//                (zasah = průsečík paprsku: point, uv …)
 //   priPusteni(ovladac)         – puštění spouště (nepovinné)
 //   priStisku(ovladac)          – boční tlačítko grip (nepovinné)
 //   priNajeti(mnozina)          – objekty, na které se právě ukazuje (nepovinné)
@@ -164,9 +165,9 @@ function zasahOvladace(ovladac) {
   return raycaster.intersectObjects(aktualniCile(), false).find((z) => z.object.visible) || null;
 }
 
-function vyber(objekt, ovladac) {
+function vyber(objekt, ovladac, zasah = null) {
   if (objekt.userData.akce) objekt.userData.akce();
-  else aktivni?.priVyberu?.(objekt, ovladac);
+  else aktivni?.priVyberu?.(objekt, ovladac, zasah);
 }
 
 for (let i = 0; i < 2; i++) {
@@ -181,7 +182,7 @@ for (let i = 0; i < 2; i++) {
 
   ovladac.addEventListener('selectstart', () => {
     const zasah = zasahOvladace(ovladac);
-    if (zasah) vyber(zasah.object, ovladac);
+    if (zasah) vyber(zasah.object, ovladac, zasah);
   });
   ovladac.addEventListener('selectend', () => aktivni?.priPusteni?.(ovladac));
   ovladac.addEventListener('squeezestart', () => aktivni?.priStisku?.(ovladac));
@@ -224,7 +225,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => { stisk = { x: e.clie
 renderer.domElement.addEventListener('pointerup', (e) => {
   if (!stisk || Math.hypot(e.clientX - stisk.x, e.clientY - stisk.y) > 5) return;  // bylo to táhnutí
   const zasah = zasahMysi(e);
-  if (zasah) { vyber(zasah.object, null); aktivni?.priPusteni?.(null); }
+  if (zasah) { vyber(zasah.object, null, zasah); aktivni?.priPusteni?.(null); }
 });
 renderer.domElement.addEventListener('pointermove', (e) => {
   if (renderer.xr.isPresenting) return;
