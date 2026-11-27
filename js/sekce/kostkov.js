@@ -412,7 +412,7 @@ export default {
     let sit = null;                                  // hra spolu (kostkov-sit.js)
     // ve společném světě se stavby ukládají do databáze hned; batoh, srdíčka a jídlo hráče
     // posílám ke světu nejvýš jednou za 3 s (svety/{kod}/batohy/{uid})
-    const stavHrace = () => JSON.stringify({ batoh, lista, slot: vybranySlot, zivoty, jidlo: +jidlo.toFixed(2), statek, objevy: [...objevy], teplo: +teplo.toFixed(2),
+    const stavHrace = () => JSON.stringify({ batoh, lista, slot: vybranySlot, zivoty, jidlo: +jidlo.toFixed(2), statek, objevy: [...objevy], teplo: +teplo.toFixed(2), verzePreziti: VERZE_PREZITI,
       x: +H.pos.x.toFixed(2), y: +H.pos.y.toFixed(2), z: +H.pos.z.toFixed(2) });
     let ulozCasSit = 0;
     const uloz = () => {
@@ -1311,11 +1311,17 @@ export default {
     const maStanici = (kde) => !STANICE[kde] || maBlok(STANICE[kde][0]);
     const lzeVyrobit = (r) => maSuroviny(r) && maStanici(r.kde) && znamRecept(r);
     // objevy: v Tvoření umí hráč všechno; v Přežití jen to, co objevil sám nebo jeho tým
-    const znamObjev = (id) => hra === 'tvoreni' || objevy.has(id) || objevyTymu.has(id);
-    const znamRecept = (r) => !r.objev || znamObjev(r.objev);
-    const vek = () => vekObjevu(new Set([...objevy, ...objevyTymu]));
     const PREDPOKLADY = { lov: ['ohen'], odev: ['lov'], pristresek: ['ohen'], zemedelstvi: ['odev', 'pristresek'], chov: ['zemedelstvi'],
       med: ['zemedelstvi'], bronz: ['med'], zelezo: ['bronz'], ocel: ['zelezo'], elektrina: ['ocel'] };
+    // platí jen objevy, ke kterým známe i všechny předchozí (staré uložené objevy tak nepřeskočí dobu ledovou)
+    function platneObjevy() {
+      const vse = new Set([...objevy, ...objevyTymu]), platne = new Set();
+      for (const id of Object.keys(OBJEVY)) if (vse.has(id) && (PREDPOKLADY[id] || []).every((x) => platne.has(x))) platne.add(id);
+      return platne;
+    }
+    const znamObjev = (id) => hra === 'tvoreni' || platneObjevy().has(id);
+    const znamRecept = (r) => !r.objev || znamObjev(r.objev);
+    const vek = () => vekObjevu(platneObjevy());
     const PODMINKY = {
       lov: () => pocet(KLACKY) > 0 || pocet(PAZOUREK) > 0, odev: () => pocet(KOZESINA) > 0, pristresek: () => !!statek.pristresek,
       chov: () => pocet(OBILI) > 0,
@@ -2342,7 +2348,8 @@ export default {
           if (Number.isFinite(mujStav.zivoty)) zivoty = mujStav.zivoty;
           if (Number.isFinite(mujStav.jidlo)) jidlo = Math.min(10, Math.max(0, mujStav.jidlo));
           if (mujStav.statek && typeof mujStav.statek === 'object') statek = mujStav.statek;
-          if (Array.isArray(mujStav.objevy)) objevy = new Set(mujStav.objevy.filter((x) => OBJEVY[x]));
+          if (Array.isArray(mujStav.objevy) && mujStav.verzePreziti === VERZE_PREZITI) objevy = new Set(mujStav.objevy.filter((x) => OBJEVY[x]));
+          if (mujStav.verzePreziti !== VERZE_PREZITI) { batoh = {}; statek = {}; mujStav.lista = null; }   // batoh ze staré verze hry neplatí
           if (Number.isFinite(mujStav.teplo)) teplo = mujStav.teplo;
         }
         mikro.vycisti(); mikro.programy.clear();          // programy přijdou ze společného světa
