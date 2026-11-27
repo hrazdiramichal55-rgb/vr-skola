@@ -637,6 +637,8 @@ export function vytvorSit(api) {
     jsemPestitel: () => !!svet && [uzivatel.uid, ...hraci.keys()].sort()[0] === uzivatel.uid,
     ulozHrace,
     zobrazTlacitko: (z) => { tlacitko.hidden = !z; },
+    otevriOkno: () => tlacitko.click(),
+    oknoOtevrene: () => !okno.hidden || !menuZprav.hidden,
     async zrus() {
       window.removeEventListener('keydown', priKlavese, true);
       await opustSvet(true);

@@ -56,11 +56,12 @@ export const OBJEVY = {
   },
   pristresek: {
     n: 'Přístřešek', vek: 0, predmet: 'fyzika',
-    text: 'Stěny zastaví vítr a střecha drží teplo uvnitř. Teplý vzduch stoupá vzhůru, proto pod střechou s ohněm zůstane teplo. Lidé doby ledové bydleli v jeskyních nebo v chýších z kostí mamutů a kožešin. V jeskyni je celý rok podobná teplota, asi 8 °C.',
+    text: 'Stěny zastaví vítr a střecha drží teplo uvnitř. Teplý vzduch stoupá vzhůru, proto pod střechou s ohněm zůstane teplo. Lidé doby ledové bydleli v jeskyních nebo v chýších z kostí mamutů a kožešin. V jeskyni je celý rok podobná teplota, asi 8 °C. Záleží i na materiálu: dřevo vede teplo špatně, a proto dřevěný dům hřeje víc než kamenný.',
     odemyka: 'truhla na věci; v přístřešku s ohněm se rychle zahřeješ',
     otazky: [
       { o: 'Kam stoupá teplý vzduch?', a: ['Nahoru', 'Dolů', 'Nikam, stojí'], s: 0, v: 'Teplý vzduch je lehčí a stoupá – proto je u stropu tepleji než u podlahy.' },
       { o: 'Jaká je v jeskyni teplota v zimě i v létě?', a: ['Skoro pořád stejná, asi 8 °C', 'V zimě −30 °C', 'V létě 40 °C'], s: 0, v: 'Skála kolem jeskyně drží stálou teplotu, proto byly jeskyně dobrým úkrytem.' },
+      { o: 'Který dům bude v zimě teplejší (se stejným ohněm uvnitř)?', a: ['Dřevěný', 'Kamenný', 'Skleněný'], s: 0, v: 'Dřevo vede teplo hůř než kámen nebo sklo, takže teplo z domu tolik neuniká – dřevo izoluje.' },
       { o: 'Proč je v přístřešku tepleji než venku?', a: ['Stěny zastaví vítr a střecha drží teplo', 'Protože je tam tma', 'Protože je menší'], s: 0, v: 'Vítr odnáší teplo z těla. Stěny a střecha ho zastaví.' },
     ],
   },

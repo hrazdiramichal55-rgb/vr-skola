@@ -1,8 +1,10 @@
 // =====================================================================
 //  KOSTKOV – ROZHRANÍ NA PC
-//  Dole srdíčka a lišta s 9 políčky, nahoře hodiny a úkol.
-//  Klávesa E otevře batoh s výrobou z ruky. Pravé tlačítko na truhlárně
-//  nebo peci otevře jejich výrobu. Vše je obyčejné HTML přes 3D scénu.
+//  Dole srdíčka a 6 míst v ruce, nahoře hodiny a úkol.
+//  Klávesa E otevře batoh (6 míst v ruce + batoh, přetahování myší,
+//  vyhození přetažením ven z okna) s výrobou z ruky. Pravé tlačítko na
+//  truhlárně nebo peci otevře jejich výrobu. Esc otevře Nastavení.
+//  Vše je obyčejné HTML přes 3D scénu.
 //
 //  Hra předá objekt "api" s funkcemi, které rozhraní volá
 //  (viz vytvorRozhrani níže); rozhraní samo nic nepočítá.
@@ -54,10 +56,16 @@ const CSS = `
 .kr-tip{color:#9fb3cc;font-size:13px;line-height:1.4}
 .kr-mala{display:flex;gap:4px;flex-wrap:wrap}
 .kr-mala .kr-slot{pointer-events:auto;cursor:pointer;width:48px;height:48px}
+.kr-slot.tah{opacity:.4}
+.kr-slot.cil{border-color:#7dffb0;background:rgba(40,90,60,.6)}
+.kr-kos{border:2px dashed #c05040;border-radius:10px;padding:10px;text-align:center;color:#ffb0a0;font-size:14px;pointer-events:auto}
+.kr-kos.cil{background:rgba(160,50,40,.4)}
+.kr-nastaveni{display:flex;flex-direction:column;gap:8px;padding:16px;max-width:520px;width:100%;align-self:center}
+.kr-nastaveni button{font-size:16px;padding:11px 14px;text-align:left}
 @media (max-width:760px){.kr-telo{grid-template-columns:1fr}.kr-slot{width:40px;height:40px}.kr-slot img{width:26px;height:26px}}
 `;
 
-const NAZVY_STANIC = { batoh: 'Batoh', truhlarna: 'Truhlárna', pec: 'Pec' };
+const NAZVY_STANIC = { batoh: 'Batoh', truhlarna: 'Truhlárna', pec: 'Tavicí pec', ohniste: 'Ohniště', vysokapec: 'Vysoká pec', nastaveni: 'Nastavení' };
 
 export function vytvorRozhrani(api) {
   const root = document.createElement('div');
@@ -74,7 +82,7 @@ export function vytvorRozhrani(api) {
   const lista = $('.kr-lista'), srdce = $('.kr-srdce'), hodiny = $('.kr-hodiny'), ukol = $('.kr-ukol'),
     okno = $('.kr-okno'), zablesk = $('.kr-zablesk'), nazev = $('.kr-nazev'), kriz = $('.kr-kriz');
 
-  const sloty = Array.from({ length: 9 }, (_, i) => {
+  const sloty = Array.from({ length: 6 }, (_, i) => {
     const s = document.createElement('div'); s.className = 'kr-slot';
     s.innerHTML = `<span class="n">${i + 1}</span><img alt=""><span class="c"></span>`;
     lista.append(s); return s;
@@ -96,10 +104,10 @@ export function vytvorRozhrani(api) {
     const s = api.stav();
     zablesk.style.opacity = s.zablesk.toFixed(2);
     kriz.hidden = !!stanice;
-    const klic = JSON.stringify([s.lista, s.vybranySlot, s.lista.map((id) => (id == null ? 0 : api.pocet(id))), s.zivoty, s.maxZivotu, s.jidlo, s.maxJidla, s.teplo, s.maxTepla, s.mista, s.hodiny, s.text, s.textTrida, s.tvoreni]);
+    const klic = JSON.stringify([s.lista, s.vybranySlot, s.pocty, s.zivoty, s.maxZivotu, s.jidlo, s.maxJidla, s.teplo, s.maxTepla, s.mista, s.hodiny, s.text, s.textTrida, s.tvoreni]);
     if (klic === posledni) return;
     posledni = klic;
-    s.lista.forEach((id, i) => { naplnSlot(sloty[i], id, s.tvoreni ? 0 : api.pocet(id)); sloty[i].classList.toggle('on', i === s.vybranySlot); });
+    s.lista.forEach((id, i) => { if (!sloty[i]) return; naplnSlot(sloty[i], id, s.tvoreni ? 0 : s.pocty[i]); sloty[i].classList.toggle('on', i === s.vybranySlot); });
     srdce.innerHTML = (s.maxZivotu ? Array.from({ length: s.maxZivotu }, (_, i) =>
       `<span style="color:${i < s.zivoty ? '#ff4a5a' : 'rgba(255,255,255,.3)'}">♥</span>`).join('') : '')
       + (s.maxJidla ? '<span class="kr-jidlo" title="Jídlo – když dojde, máš hlad">' + Array.from({ length: s.maxJidla }, (_, i) =>
@@ -111,7 +119,7 @@ export function vytvorRozhrani(api) {
     ukol.textContent = s.text;
     ukol.className = 'kr-ukol ' + (s.textTrida || '');
     // okno se překreslí jen při změně věcí, ne kvůli hodinám nebo úkolu
-    const klicOkna = JSON.stringify([s.lista, s.vybranySlot, api.polozkyBatohu(), s.tvoreni, s.zvuk]);
+    const klicOkna = JSON.stringify([s.lista, s.vBatohu, s.pocty, s.vybranySlot, api.polozkyBatohu(), s.tvoreni, s.zvukText]);
     if (stanice && klicOkna !== posledniOkno) { posledniOkno = klicOkna; vykresliOkno(); }
   }
   function ukazNazev(t) {
@@ -140,24 +148,81 @@ export function vytvorRozhrani(api) {
     // horní menu
     const menu = document.createElement('div'); menu.className = 'kr-menu';
     const h = document.createElement('h2'); h.textContent = NAZVY_STANIC[stanice];
-    menu.append(h,
-      tl(s.tvoreni ? 'Hra: Tvoření' : 'Hra: Přežití', () => api.akce.prepniHru()),
-      tl(s.zvuk ? 'Zvuk: ano' : 'Zvuk: ne', () => api.akce.zvuk()),
-      tl('Zpět ke stolu', () => { zavri(); api.akce.stul(); }),
-      tl(jisteNovy ? 'Opravdu? Klikni znovu' : 'Nový svět', () => {
+    if (stanice === 'nastaveni') {                         // Esc: nastavení se vším na jednom místě
+      menu.append(h, tl('Pokračovat ve hře', () => zavri(), 'hl'));
+      panel.append(menu);
+      const n = document.createElement('div'); n.className = 'kr-nastaveni';
+      const pridat = (text, akce, trida) => n.append(tl(text, akce, trida));
+      pridat('▶ Pokračovat ve hře', () => zavri(), 'hl');
+      pridat('🔊 ' + s.zvukText + ' (klikni pro změnu)', () => { api.akce.zvuk(); posledni = ''; vykresliOkno(); });
+      pridat(s.tvoreni ? '🧱 Hra: Tvoření (přepnout na Přežití)' : '🔥 Hra: Přežití (přepnout na Tvoření)', () => { api.akce.prepniHru(); vykresliOkno(); });
+      pridat('🗺 Mapa světa (K)', () => { zavri(); api.akce.mapa(); });
+      if (!s.tvoreni) pridat('📖 Kniha vědomostí (B)', () => { zavri(); api.akce.kniha(); });
+      pridat('🎒 Batoh a výroba (E)', () => { otevri('batoh'); });
+      pridat('👥 Hrát spolu', () => { zavri(); api.akce.hratSpolu(); });
+      if (s.muzeLetat) pridat('🕊 Létat (F)', () => { zavri(); api.akce.letat(); });
+      pridat('🪑 Zpět ke stolu', () => { zavri(); api.akce.stul(); });
+      pridat(jisteNovy ? '⚠ Opravdu nový svět? Klikni znovu' : '🌍 Nový svět (začít od nuly)', () => {
         if (!jisteNovy) { jisteNovy = true; vykresliOkno(); return; }
         jisteNovy = false; zavri(); api.akce.novySvet();
-      }),
-      tl('Zavřít (E)', () => zavri(), 'hl'));
+      });
+      const ovl = document.createElement('div'); ovl.className = 'kr-tip';
+      ovl.textContent = 'Ovládání: WASD chůze · myš rozhlížení · mezerník skok · Shift běh · levé tlačítko těžit / udeřit · pravé položit, použít, sníst, dát spoluhráči · 1–6 a kolečko místa v ruce · E batoh · B kniha vědomostí · K mapa · F létání · Q mluvit · T zprávy · V vidím se · N čas · M zvuk · H hudba · Esc nastavení';
+      n.append(ovl);
+      panel.append(n);
+      okno.append(panel);
+      return;
+    }
+    menu.append(h, tl('Nastavení (Esc)', () => otevri('nastaveni')), tl('Zavřít (E)', () => zavri(), 'hl'));
     panel.append(menu);
 
     const telo = document.createElement('div'); telo.className = 'kr-telo';
     // levý sloupec: věci v batohu + lišta
     const vlevo = document.createElement('div'); vlevo.className = 'kr-sloupec';
+    if (!s.tvoreni) {
+      // místa: 0–5 v ruce, 6+ v batohu; přetáhnout = prohodit, přetáhnout ven = vyhodit
+      const pocty = s.pocty;
+      let tazene = null;
+      const misto = (id, i, maly) => {
+        const el = document.createElement('div'); el.className = 'kr-slot' + (i === s.vybranySlot ? ' on' : '');
+        el.innerHTML = (i < 6 ? `<span class="n">${i + 1}</span>` : '') + '<img alt=""><span class="c"></span>';
+        naplnSlot(el, id, pocty[i]);
+        el.draggable = id != null;
+        el.setAttribute('aria-label', id != null ? api.nazev(id) + ' ' + pocty[i] + '×' : 'prázdné místo');
+        el.ondragstart = (e) => { tazene = i; e.dataTransfer.setData('text/plain', String(i)); e.dataTransfer.effectAllowed = 'move'; el.classList.add('tah'); };
+        el.ondragend = () => { el.classList.remove('tah'); };
+        el.ondragover = (e) => { e.preventDefault(); el.classList.add('cil'); };
+        el.ondragleave = () => el.classList.remove('cil');
+        el.ondrop = (e) => { e.preventDefault(); e.stopPropagation(); const z = +e.dataTransfer.getData('text/plain'); api.prohod(z, i); posledni = ''; vykresliOkno(); };
+        el.onclick = () => {
+          if (i < 6) { api.vyberSlot(i); vykresliOkno(); return; }
+          api.prohod(s.vybranySlot, i); posledni = ''; vykresliOkno();   // klik v batohu: prohodit s vybraným místem v ruce
+        };
+        if (maly) el.style.width = el.style.height = '52px';
+        return el;
+      };
+      const h3r = document.createElement('h3'); h3r.textContent = 'V ruce (6 míst)';
+      const ruka = document.createElement('div'); ruka.className = 'kr-mala';
+      s.lista.forEach((id, i) => ruka.append(misto(id, i, true)));
+      const h3b2 = document.createElement('h3'); h3b2.textContent = 'Batoh (' + s.vBatohu.length + ' míst' + (s.vBatohu.length < 12 ? ', s koženým vakem 12' : '') + ')';
+      const bat = document.createElement('div'); bat.className = 'kr-mala';
+      s.vBatohu.forEach((id, j) => bat.append(misto(id, 6 + j, true)));
+      const kos = document.createElement('div'); kos.className = 'kr-kos'; kos.textContent = '🗑 Sem přetáhni věc, kterou chceš vyhodit na zem';
+      kos.ondragover = (e) => { e.preventDefault(); kos.classList.add('cil'); };
+      kos.ondragleave = () => kos.classList.remove('cil');
+      kos.ondrop = (e) => { e.preventDefault(); e.stopPropagation(); api.vyhod(+e.dataTransfer.getData('text/plain')); posledni = ''; vykresliOkno(); };
+      const tipB = document.createElement('div'); tipB.className = 'kr-tip';
+      tipB.textContent = 'Přetáhni věc myší mezi rukou a batohem. Klik na věc v batohu ji prohodí s vybraným místem v ruce. Věc vyhodíš přetažením do koše nebo ven z okna. Na jedno místo se vejde 16 kusů (jídlo 8, nástroj 1).';
+      vlevo.append(h3r, ruka, h3b2, bat, kos, tipB);
+      // přetažení ven z okna = vyhodit
+      okno.ondragover = (e) => e.preventDefault();
+      okno.ondrop = (e) => { if (e.target !== okno) return; e.preventDefault(); api.vyhod(+e.dataTransfer.getData('text/plain')); posledni = ''; vykresliOkno(); };
+      void tazene;
+    }
     const h3 = document.createElement('h3'); h3.textContent = s.tvoreni ? 'Všechny bloky' : 'Věci v batohu';
     const tip = document.createElement('div'); tip.className = 'kr-tip';
     tip.textContent = oznacenySlot === null
-      ? 'Klikni na věc a dá se do vybraného políčka lišty (dole). Políčko vybereš klávesou 1–9 nebo kliknutím níže.'
+      ? 'Klikni na věc a dá se do vybraného políčka lišty (dole). Políčko vybereš klávesou 1–6 nebo kliknutím níže.'
       : `Teď klikni na věc, která patří do políčka ${oznacenySlot + 1}.`;
     const mrizka = document.createElement('div'); mrizka.className = 'kr-mrizka';
     const polozky = api.polozkyBatohu();
@@ -178,7 +243,7 @@ export function vytvorRozhrani(api) {
       el.onclick = () => { oznacenySlot = i; api.vyberSlot(i); vykresliOkno(); };
       mala.append(el);
     });
-    vlevo.append(h3, tip, mrizka, h3b, mala);
+    if (s.tvoreni) vlevo.append(h3, tip, mrizka, h3b, mala);
 
     // pravý sloupec: výroba
     const vpravo = document.createElement('div'); vpravo.className = 'kr-sloupec';
@@ -213,7 +278,7 @@ export function vytvorRozhrani(api) {
       vpravo.append(t);
     }
     const ovl = document.createElement('div'); ovl.className = 'kr-tip';
-    ovl.textContent = 'Ovládání: WASD chůze · mezerník skok · Shift běh · levé tlačítko těžit · pravé položit (na truhlárně a peci otevřít) · 1–9 / kolečko lišta · E batoh · B kniha vědomostí · K mapa · V vidím se · N čas · M zvuk · H hudba';
+    ovl.textContent = 'Esc = Nastavení (zvuk, mapa, kniha, hra spolu, nový svět a celé ovládání).';
     vpravo.append(ovl);
     telo.append(vlevo, vpravo);
     panel.append(telo);

@@ -129,7 +129,9 @@ const PAZOUREK = 'pazourek', MED = 'med', CIN = 'cin', BRONZ = 'bronz', OCEL = '
 // doba ledová: lov, oheň, oblečení
 const MASO = 'maso', PECENE = 'peceneMaso', KOZESINA = 'kozesina', KOST = 'kost', OSTEP = 'ostep', KRESADLO = 'kresadlo',
   JEHLA = 'jehla', ODEV = 'odev', VAK = 'vak';
-const JEDINE = new Set([OSTEP, KRESADLO, JEHLA, ODEV, VAK]);          // má se jen jeden kus (jako nástroj)
+const JEDINE = new Set([OSTEP, KRESADLO, JEHLA, ODEV, VAK]);
+// jak dobře materiál izoluje (1 = výborně, dřevo); kámen a cihly vedou teplo víc, sklo nejvíc
+const IZOLACE = { 7: 1, 5: 0.95, 201: 1, 202: 1, 2: 0.7, 1: 0.7, 198: 0.85, 4: 0.6, 3: 0.4, 8: 0.45, 9: 0.15, 6: 0.5, 196: 0.4 };          // má se jen jeden kus (jako nástroj)
 const PALIVO = { klacky: 30, 7: 45, 5: 120, uhli: 240, 6: 10 };       // kolik sekund hoří: klacky, prkna, kmen, uhlí, listí
 const JIDLO = { [JABLKO]: 2, [CHLEB]: 5, [SMAZENE]: 4, [MLEKO]: 3, [BUCHTA]: 8, [HRUSKA]: 2, [SVESTKA]: 1, [MASO]: 1, [PECENE]: 6 };   // kolik nasytí (z 10)
 const LISTI_OVOCE = { jablko: LISTI_JABLKA, hruska: LISTI_HRUSKY, svestka: LISTI_SVESTKY };   // druh ovoce → listí s ovocem
@@ -370,6 +372,7 @@ export default {
     let jidlo = 10, posledniJidlo = -1, dalsiHlad = 0, statek = {};
     let dozravani = [];
     let objevy = new Set(), objevyTymu = new Set(), prezitiZnovu = false;
+    let izolacePristresku = 0;
     let teplo = 10, dalsiZima = 0, teplotaPocit = 10, vPristresku = false, kontrolaTepla = 0, posledniTeplo = -1;
     let truhly = new Map(), ohne = new Map(), horeni = new Map();   // obsah truhel, kdy dohoří ohniště, požár   // co jsem objevil (sám / s týmem ve společném světě)
     let otazkyUcitele = {};                            // otázky upravené učitelem (z databáze), jinak výchozí                       // natrhané ovoce: [x, y, z, id listí, kdy dozraje (Date.now)]
@@ -377,7 +380,11 @@ export default {
     let stavbaZamcena = false;               // učitel ve společném světě zamkl stavění   // nasycení (0–10) a splněné úkoly statku
     let denCas = 0.1;                             // 0 = východ slunce, 0,25 = poledne, 0,5 = západ, 0,75 = půlnoc
     let hra = 'preziti', batoh = {};              // hra: 'preziti' nebo 'tvoreni'
-    let lista = Array(9).fill(null), vybranySlot = 0;   // lišta s 9 políčky (id předmětů)
+    // V Přežití má hráč 6 míst v ruce (lišta dole) a 6 míst v batohu (s koženým vakem 12).
+    // Na každém místě je hromádka jedné věci; počty se rozdělí podle `stoh` (16, jídlo 8, nástroj 1).
+    const RUKA = 6;
+    let lista = Array(RUKA).fill(null), vybranySlot = 0;   // místa v ruce (id věcí)
+    let vBatohu = Array(6).fill(null);                      // místa v batohu (id věcí)
     let ovladani = 'pc', ovladaniUlozene = false; // ovladani: 'pc' (myš a klávesnice) nebo 'vr' (brýle)
     try {
       const s = JSON.parse(localStorage.getItem(KLIC) || 'null');
@@ -385,8 +392,9 @@ export default {
         seed = s.seed; zmeny = new Map(s.zmeny || []);
         if (s.hra) hra = s.hra;
         if (s.batoh) batoh = s.batoh;
-        if (Array.isArray(s.lista) && s.lista.length === 9) lista = s.lista.map((x) => (x == null ? null : x));
-        if (Number.isInteger(s.slot)) vybranySlot = Math.min(8, Math.max(0, s.slot));
+        if (Array.isArray(s.lista)) lista = Array.from({ length: RUKA }, (_, i) => s.lista[i] ?? null);
+        if (Array.isArray(s.vBatohu)) vBatohu = s.vBatohu.map((x) => (x == null ? null : x)).slice(0, 12);
+        if (Number.isInteger(s.slot)) vybranySlot = Math.min(RUKA - 1, Math.max(0, s.slot));
         if (s.ovladani) { ovladani = s.ovladani; ovladaniUlozene = true; }
         if (s.zvuk === false) zvuky.nastavZapnuto(false);
         if (Number.isFinite(s.cas)) denCas = s.cas;
@@ -396,7 +404,7 @@ export default {
         if (Array.isArray(s.objevy)) objevy = new Set(s.objevy.filter((x) => OBJEVY[x]));
         if (Number.isFinite(s.teplo)) teplo = Math.min(10, Math.max(0, s.teplo));
         if (s.verzePreziti !== VERZE_PREZITI) {          // hra z dřívější verze: Přežití znovu od doby ledové
-          objevy = new Set(); batoh = {}; lista = Array(9).fill(null); statek = {}; teplo = 10; jidlo = 10; zivotyNactene = null;
+          objevy = new Set(); batoh = {}; lista = Array(RUKA).fill(null); vBatohu = Array(6).fill(null); statek = {}; teplo = 10; jidlo = 10; zivotyNactene = null;
           prezitiZnovu = true;
         }
         if (Array.isArray(s.truhly)) truhly = new Map(s.truhly.filter((t) => Array.isArray(t) && t[1] && typeof t[1] === 'object'));
@@ -405,14 +413,14 @@ export default {
         if (s.statek && typeof s.statek === 'object') statek = s.statek;
       } else seed = (Math.random() * 1e9) | 0;
     } catch (e) { seed = (Math.random() * 1e9) | 0; }
-    const stav = () => JSON.stringify({ seed, zmeny: [...zmeny], hra, batoh, ovladani, zvuk: zvuky.jeZapnuto(), cas: +denCas.toFixed(4), zivoty, lista, slot: vybranySlot, jidlo: +jidlo.toFixed(2), statek,
+    const stav = () => JSON.stringify({ seed, zmeny: [...zmeny], hra, batoh, ovladani, zvuk: zvuky.jeZapnuto(), cas: +denCas.toFixed(4), zivoty, lista, vBatohu, slot: vybranySlot, jidlo: +jidlo.toFixed(2), statek,
       programy: mikro ? [...mikro.programy] : programyNactene, dozravani, objevy: [...objevy], verzePreziti: VERZE_PREZITI,
       teplo: +teplo.toFixed(2), truhly: [...truhly], ohne: [...ohne] });
     let ulozCas = 0;
     let sit = null;                                  // hra spolu (kostkov-sit.js)
     // ve společném světě se stavby ukládají do databáze hned; batoh, srdíčka a jídlo hráče
     // posílám ke světu nejvýš jednou za 3 s (svety/{kod}/batohy/{uid})
-    const stavHrace = () => JSON.stringify({ batoh, lista, slot: vybranySlot, zivoty, jidlo: +jidlo.toFixed(2), statek, objevy: [...objevy], teplo: +teplo.toFixed(2), verzePreziti: VERZE_PREZITI,
+    const stavHrace = () => JSON.stringify({ batoh, lista, vBatohu, slot: vybranySlot, zivoty, jidlo: +jidlo.toFixed(2), statek, objevy: [...objevy], teplo: +teplo.toFixed(2), verzePreziti: VERZE_PREZITI,
       x: +H.pos.x.toFixed(2), y: +H.pos.y.toFixed(2), z: +H.pos.z.toFixed(2) });
     let ulozCasSit = 0;
     const uloz = () => {
@@ -426,7 +434,8 @@ export default {
     const pocet = (id) => batoh[id] || 0;
     // batoh má omezené místo: 12 míst (s koženým vakem 24), na místo nejvýš 16 kusů (jídlo 8, nástroj 1)
     const stoh = (id) => (NASTROJE[id] || JEDINE.has(id) ? 1 : JIDLO[id] ? 8 : 16);
-    const kapacita = () => (hra === 'tvoreni' ? Infinity : 12 + (pocet(VAK) ? 12 : 0));
+    const mistBatohu = () => (pocet(VAK) ? 12 : 6);
+    const kapacita = () => (hra === 'tvoreni' ? Infinity : RUKA + mistBatohu());
     const sloty = (b = batoh) => Object.entries(b).reduce((a, [id, k]) => (typeof k === 'number' ? a + Math.ceil(k / stoh(id)) : a), 0);
     function vejdeSe(id, k, b = batoh, kap = kapacita()) {         // kolik kusů se ještě vejde
       if (kap === Infinity) return k;
@@ -439,9 +448,59 @@ export default {
       if (!k) return 0;
       batoh[id] = pocet(id) + k;
       if (batoh[id] <= 0) delete batoh[id];
-      if (k > 0 && !lista.includes(id)) { const i = lista.indexOf(null); if (i >= 0) lista[i] = id; }   // nová věc se sama dá na lištu
+      if (hra === 'tvoreni') { if (k > 0 && !lista.includes(id)) { const i = lista.indexOf(null); if (i >= 0) lista[i] = id; } }
+      else srovnejMista();
       return k;
     };
+    // každá hromádka má své místo: chybějící místa přidá (nejdřív do ruky), přebytečná odebere (nejdřív z batohu)
+    function srovnejMista() {
+      if (hra === 'tvoreni') return;
+      const kap = mistBatohu();
+      if (vBatohu.length !== kap) vBatohu = Array.from({ length: kap }, (_, i) => vBatohu[i] ?? null);
+      const mista = [...lista, ...vBatohu];
+      for (let i = 0; i < mista.length; i++) if (mista[i] != null && pocet(mista[i]) <= 0) mista[i] = null;
+      for (const id of Object.keys(batoh)) {
+        const i2 = /^\d+$/.test(id) ? +id : id;
+        const treba = Math.ceil(pocet(i2) / stoh(i2));
+        let ma = mista.filter((x) => x === i2).length;
+        for (let i = mista.length - 1; i >= 0 && ma > treba; i--) if (mista[i] === i2) { mista[i] = null; ma--; }
+        for (let i = 0; i < mista.length && ma < treba; i++) if (mista[i] == null) { mista[i] = i2; ma++; }
+      }
+      lista = mista.slice(0, RUKA); vBatohu = mista.slice(RUKA);
+    }
+    // kolik kusů leží na každém místě (plné hromádky napřed, v ruce dřív než v batohu)
+    function poctyMist() {
+      const mista = [...lista, ...vBatohu], zbyva = {};
+      return mista.map((id) => {
+        if (id == null) return 0;
+        if (zbyva[id] === undefined) zbyva[id] = pocet(id);
+        const n = Math.min(zbyva[id], hra === 'tvoreni' ? zbyva[id] : stoh(id));
+        zbyva[id] -= n; return n;
+      });
+    }
+    // přetažení: prohodit dvě místa (0–5 ruka, 6+ batoh)
+    function prohodMista(a, b) {
+      if (hra === 'tvoreni' || a === b) return;
+      const mista = [...lista, ...vBatohu];
+      if (a < 0 || b < 0 || a >= mista.length || b >= mista.length) return;
+      [mista[a], mista[b]] = [mista[b], mista[a]];
+      lista = mista.slice(0, RUKA); vBatohu = mista.slice(RUKA);
+      aktualizujVyber(); prekresli(); uloz();
+    }
+    // vyhodit hromádku z místa na zem před sebe
+    function vyhodMisto(i) {
+      if (hra === 'tvoreni') { if (i < RUKA) { lista[i] = null; aktualizujVyber(); prekresli(); uloz(); } return; }
+      const mista = [...lista, ...vBatohu], id = mista[i];
+      if (id == null) return;
+      const n = poctyMist()[i];
+      mista[i] = null; lista = mista.slice(0, RUKA); vBatohu = mista.slice(RUKA);
+      batoh[id] = pocet(id) - n; if (batoh[id] <= 0) delete batoh[id];
+      srovnejMista();
+      const smer = new THREE.Vector3(-Math.sin(pc.yaw), 0, -Math.cos(pc.yaw));
+      pustPredmet(id, n, H.pos.x + smer.x * 1.2, H.pos.y + 1.2, H.pos.z + smer.z * 1.2, 0.3);
+      ukazZpravu('Vyhodil(a) jsi: ' + n + '× ' + nazevPredmetu(id).toLowerCase() + '.', true);
+      aktualizujVyber(); prekresli(); uloz();
+    }
 
     // ---------- Dílna: vlastní bloky, kytky, stromy, postavičky a pravidla ----------
     // Dílna už ve hře není: bloky, stromy, zvířata a pravidla jsou pevně dané (výchozí)
@@ -1274,27 +1333,29 @@ export default {
     // co jde vzít do ruky: bloky, jídlo, semínka a obilí, motyka
     const drzitelne = (id) => !!(BL[id] || JIDLO[id] || KRMIVO.has(id) || NASTROJE[id]?.druh === 'motyka');
     const polozitelne = () => hra === 'tvoreni' ? [...PALETA, ...vlastniIds] : poradiBatohu().filter((id) => BL[id] && pocet(id) > 0);
-    function vyber(id) {                                   // výběr z palety = taky políčko lišty
+    function vyber(id) {                                   // výběr z palety = taky místo v ruce
       const i = lista.indexOf(id);
-      if (i >= 0) vybranySlot = i; else lista[vybranySlot] = id;
+      if (i >= 0) vybranySlot = i;
+      else if (hra === 'tvoreni') lista[vybranySlot] = id;
+      else { const j = vBatohu.indexOf(id); if (j >= 0) { prohodMista(vybranySlot, RUKA + j); return; } }
       vybranyPredmet = BL[id] ? id : null; prekresli();
     }
     // lišta: prázdné věci zmizí, vybraný blok se dá pokládat
     function aktualizujVyber() {
-      if (hra === 'preziti') for (let i = 0; i < 9; i++) if (lista[i] != null && pocet(lista[i]) <= 0) lista[i] = null;
+      if (hra === 'preziti') srovnejMista();
       const id = lista[vybranySlot];
       vybranyPredmet = id != null && BL[id] ? id : null;
     }
     function vyberSlot(i) {
-      vybranySlot = (i + 9) % 9;
+      vybranySlot = (i + RUKA) % RUKA;
       aktualizujVyber();
       const id = lista[vybranySlot];
       if (id != null) rozhrani?.ukazNazev(nazevPredmetu(id));
       prekresli(); uloz();
     }
     function naplnListu() {                                // po přepnutí Přežití / Tvoření
-      const zdroj = hra === 'tvoreni' ? [...PALETA, ...vlastniIds] : [...poradiBatohu(), ...Object.keys(NASTROJE)].filter((id) => pocet(id) > 0);
-      lista = Array.from({ length: 9 }, (_, i) => zdroj[i] ?? null);
+      if (hra === 'tvoreni') lista = Array.from({ length: RUKA }, (_, i) => [...PALETA, ...vlastniIds][i] ?? null);
+      else { lista = Array(RUKA).fill(null); vBatohu = Array(mistBatohu()).fill(null); srovnejMista(); }
       vybranySlot = 0; aktualizujVyber();
     }
     function posunVyber(o) {
@@ -1396,11 +1457,13 @@ export default {
           ...Object.entries(t.obsah).filter(([, n]) => typeof n === 'number').map(([id, n]) => { const i2 = /^\d+$/.test(id) ? +id : id; return { text: nazevPredmetu(i2), podtext: '× ' + n + ' · vzít', barva: BL[i2]?.barva || '#b08a50', pri: () => { t.zTruhly(i2); prekresli(); } }; })];
       } else if (pohled === 'batoh') {
         const mam = [...poradiBatohu(), ...Object.keys(NASTROJE).filter((k) => NASTROJE[k].druh === 'motyka')].filter((id) => pocet(id) > 0);
+        const vRuceV = lista[vybranySlot];
+        const vyhodit = vRuceV != null ? [{ text: 'Vyhodit z ruky', podtext: nazevPredmetu(vRuceV), barva: '#c05040', pri: () => vyhodMisto(vybranySlot) }] : [];
         polozky = mam.length
-          ? mam.map((id) => ({
+          ? [...vyhodit, ...mam.map((id) => ({
               text: nazevPredmetu(id), podtext: '× ' + pocet(id) + (JIDLO[id] ? '  (jídlo)' : drzitelne(id) ? '' : '  (na výrobu)'),
               barva: BL[id]?.barva || (JIDLO[id] ? '#e0a040' : '#b08a50'), pri: drzitelne(id) ? () => vyber(id) : null,
-              aktivni: lista[vybranySlot] === id }))
+              aktivni: lista[vybranySlot] === id }))]
           : [{ text: 'Batoh je prázdný', podtext: 'vytěž dřevo ze stromu', vypnuto: true }];
       } else {
         polozky = RECEPTY.filter(znamRecept).map((r) => {
@@ -2184,7 +2247,8 @@ export default {
     };
     const priKlavese = (e) => {
       zvuky.odemkni();
-      if (zavritEditor || karta) return;                            // v editoru programu píše dítě do bloků
+      if (zavritEditor || karta) return;
+      if (e.code === 'Escape' && !rozhrani.jeOtevreno() && !zamceno) { otevriNastaveni(); return; }                            // v editoru programu píše dítě do bloků
       if (e.code === 'KeyP' && !rozhrani.jeOtevreno()) {   // P = program Mikrokostky, na kterou míříš
         const h = zamceno ? trefBlok(paprsekStred()) : mysXY ? trefBlok(paprsekMysi(mysXY[0], mysXY[1])) : null;
         if (h?.id === MIKRO) { otevriProgram(h); return; }
@@ -2200,7 +2264,7 @@ export default {
       if (e.code === 'KeyT') { if (!sit?.otevriZpravy()) ukazZpravu('Rychlé zprávy fungují ve společném světě (Hrát spolu).', false); return; }
       if (e.code === 'KeyQ' && !e.repeat) { mluvKlavesou(true); return; }
       if (sit?.zpravyOtevrene() && /^Digit\d$/.test(e.code)) { sit.zpravaKlavesou(+e.code.slice(5)); return; }
-      if (n >= 1 && n <= 9) { if (uvnitrPC()) vyberSlot(n - 1); else if (s[n - 1] !== undefined) vyber(s[n - 1]); }
+      if (n >= 1 && n <= 9) { if (uvnitrPC()) { if (n <= RUKA) vyberSlot(n - 1); } else if (s[n - 1] !== undefined) vyber(s[n - 1]); }
       if (e.code === 'KeyN') preskocCas(0.25);         // posunout čas o čtvrt dne
       if (e.code === 'KeyM') { zvuky.nastavZapnuto(!zvuky.jeZapnuto()); prekresli(); uloz(); }
       if (e.code === 'KeyH') { zvuky.nastavHudbu(!zvuky.jeHudba()); ukazZpravu(zvuky.jeHudba() ? 'Hudba hraje.' : 'Hudba je vypnutá.', true); prekresli(); }
@@ -2225,10 +2289,15 @@ export default {
     }
     const priZtrateFokusu = () => { pc.klavesy = {}; mysDrzi = false; };
     const priKolecku = (e) => { if (uvnitrPC() && !rozhrani.jeOtevreno()) vyberSlot(vybranySlot + (e.deltaY > 0 ? 1 : -1)); };
+    // Esc ve hře: prohlížeč pustí myš → otevřít Nastavení (pokud se právě neotevírá jiné okno)
+    const nicNeniOtevreno = () => !rozhrani.jeOtevreno() && !karta && !zavritEditor && rezimMapy !== 2 && !sit?.oknoOtevrene?.();
+    function otevriNastaveni() { if (uvnitrPC() && nicNeniOtevreno()) rozhrani.otevri('nastaveni'); }
     const priZamceni = () => {
+      const byl = zamceno;
       zamceno = document.pointerLockElement === el;
       if (zamceno) { zamekSelhal = false; neuspechyZamku = 0; }
       mysDrzi = false; stisk = null;
+      if (byl && !zamceno) setTimeout(otevriNastaveni, 80);
     };
     el.addEventListener('pointerdown', priDolu);
     el.addEventListener('pointerup', priNahoru);
@@ -2278,11 +2347,12 @@ export default {
     const rozhrani = vytvorRozhrani({
       ikona: ikonaPredmetu, nazev: nazevPredmetu, pocet,
       stav: () => ({
-        lista, vybranySlot, zivoty: zivoty ?? maxZivotu(), maxZivotu: maxZivotu(), hodiny: hodinyText + (hra === 'preziti' ? ' · ' + VEKY[vek()].n + (maxTepla() && rezim === 'uvnitr' ? ' · ' + Math.round(teplotaPocit) + ' °C' : '') : ''),
+        lista, vybranySlot, pocty: poctyMist(), vBatohu, zivoty: zivoty ?? maxZivotu(), maxZivotu: maxZivotu(), hodiny: hodinyText + (hra === 'preziti' ? ' · ' + VEKY[vek()].n + (maxTepla() && rezim === 'uvnitr' ? ' · ' + Math.round(teplotaPocit) + ' °C' : '') : ''),
         jidlo: Math.ceil(jidlo), maxJidla: maxJidla(), teplo: Math.ceil(teplo), maxTepla: maxTepla(),
         mista: hra === 'preziti' ? sloty() + '/' + kapacita() : '',
         text: zprava || dalsiUkol(), textTrida: zprava ? (zpravaDobra ? 'dobre' : 'spatne') : '',
-        tvoreni: hra === 'tvoreni', zvuk: zvuky.jeZapnuto(), zablesk,
+        tvoreni: hra === 'tvoreni', zvuk: zvuky.jeZapnuto(), zablesk, muzeLetat: muzeLetat(),
+        zvukText: !zvuky.jeZapnuto() ? 'Ticho' : zvuky.jeHudba() ? 'Zvuk i hudba' : 'Jen zvuky',
       }),
       polozkyBatohu: () => hra === 'tvoreni'
         ? polozitelne().map((id) => ({ id, pocet: 0 }))
@@ -2298,12 +2368,18 @@ export default {
         lista[i] = id; vybranySlot = i; aktualizujVyber(); prekresli(); uloz();
       },
       vyberSlot: (i) => vyberSlot(i),
+      prohod: (a, b) => prohodMista(a, b),
+      vyhod: (i) => vyhodMisto(i),
       akce: {
         dilna: () => otevriDilnuHry(),
         stul: () => nastavRezim('stul'),
         prepniHru: () => tlHra.userData.akce(),
         zvuk: () => tlZvuk.userData.akce(),
         novySvet: () => novySvet(),
+        mapa: () => prepniMapu(2),
+        kniha: () => otevriKnihu(),
+        hratSpolu: () => sit?.otevriOkno?.(),
+        letat: () => prepniLetani(),
       },
       priOtevreni: () => { if (document.pointerLockElement === el) document.exitPointerLock(); pc.klavesy = {}; mysDrzi = false; },
       priZavreni: () => {                            // po zavření okna: čisté klávesy a znovu zamknout myš
@@ -2357,9 +2433,10 @@ export default {
         registrujVlastni(); generuj(); vycistiNezname(); postavVse();
         postavy.rozmisti(vsechnyPostavy(), seed); nastavVelikostHrace(); postavAvatar();
         posledniJas = -1; rostouci.length = 0; naplnListu();
-        if (Array.isArray(mujStav?.lista) && mujStav.lista.length === 9) {
-          lista = mujStav.lista.map((x) => (x == null ? null : x));
-          vybranySlot = Math.min(8, Math.max(0, mujStav.slot | 0)); aktualizujVyber();
+        if (Array.isArray(mujStav?.lista)) {
+          lista = Array.from({ length: RUKA }, (_, i) => mujStav.lista[i] ?? null);
+          if (Array.isArray(mujStav.vBatohu)) vBatohu = mujStav.vBatohu.slice(0, 12);
+          vybranySlot = Math.min(RUKA - 1, Math.max(0, mujStav.slot | 0)); aktualizujVyber();
         }
         najdiZem(NX / 2, NZ / 2); H.vel.set(0, 0, 0);
         if (mujStav && [mujStav.x, mujStav.y, mujStav.z].every(Number.isFinite)) {      // tam, kde jsem minule skončil
@@ -2379,7 +2456,8 @@ export default {
         teplo = Number.isFinite(st?.teplo) ? st.teplo : 10; truhly = new Map(st?.truhly || []); ohne = new Map(st?.ohne || []); horeni = new Map();
         mikro.vycisti(); mikro.programy.clear();
         for (const [k, j] of st?.programy || []) if (typeof j === 'string') mikro.programy.set(k, j);
-        if (Array.isArray(st?.lista) && st.lista.length === 9) lista = st.lista;
+        if (Array.isArray(st?.lista)) lista = Array.from({ length: RUKA }, (_, i) => st.lista[i] ?? null);
+        vBatohu = Array.isArray(st?.vBatohu) ? st.vBatohu.slice(0, 12) : Array(6).fill(null);
         dilna = vychoziDilna();
         registrujVlastni(); generuj(); vycistiNezname(); postavVse();
         postavy.rozmisti(vsechnyPostavy(), seed); nastavVelikostHrace(); postavAvatar();
@@ -2858,20 +2936,27 @@ export default {
       let t = noc + (den - noc) * frac;
       const x = Math.floor(H.pos.x), y = Math.floor(H.pos.y + 1), z = Math.floor(H.pos.z);
       t -= Math.max(0, y - 14) * 0.6;                            // na kopcích je chladněji
+      // izolace podle materiálu: dřevo vede teplo nejhůř (nejlépe izoluje), kámen víc, sklo nejvíc
+      const izolace = (id) => IZOLACE[id] ?? 0.5;
+      const materialy = [];
       let strecha = 0;
-      for (let yy = y + 1; yy < NY; yy++) if (nepropousti(get(x, yy, z))) strecha++;
+      for (let yy = y + 1; yy < NY; yy++) { const id = get(x, yy, z); if (nepropousti(id)) { if (!strecha) materialy.push(izolace(id)); strecha++; } }
       let steny = 0;
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]])
-        for (let d = 1; d <= 4; d++) if (nepropousti(get(x + dx * d, y, z + dz * d)) || nepropousti(get(x + dx * d, y - 1, z + dz * d))) { steny++; break; }
+        for (let d = 1; d <= 4; d++) {
+          const a = get(x + dx * d, y, z + dz * d), b = get(x + dx * d, y - 1, z + dz * d);
+          if (nepropousti(a) || nepropousti(b)) { steny++; materialy.push(izolace(nepropousti(a) ? a : b)); break; }
+        }
       vPristresku = strecha > 0 && steny >= 3;
+      izolacePristresku = materialy.length ? materialy.reduce((p, q) => p + q, 0) / materialy.length : 0;
       if (strecha >= 4 && steny >= 3) t = Math.max(t, 8);       // jeskyně: stálých 8 °C
-      else if (vPristresku) t += 10;                           // stěny zastaví vítr
+      else if (vPristresku) t += 4 + 10 * izolacePristresku;   // dřevěný dům +14 °C, kamenný asi +8 °C
       let ohen = 0;
       for (let dx = -5; dx <= 5; dx++) for (let dy = -2; dy <= 3; dy++) for (let dz = -5; dz <= 5; dz++) {
         const id = get(x + dx, y + dy, z + dz);
         if (id === OHEN_HORI || id === OHEN) ohen = Math.max(ohen, 26 * (1 - Math.hypot(dx, dy, dz) / 6));
       }
-      t += ohen * (vPristresku ? 1.4 : 1);                      // teplo od ohně drží střecha uvnitř
+      t += ohen * (vPristresku ? 1 + 0.6 * izolacePristresku : 1);   // teplo od ohně se v dobře izolovaném domě udrží
       if (pocet(ODEV)) t += 12;
       if (get(x, Math.floor(H.pos.y + 0.4), z) === VODA) t -= 10;
       return t;
