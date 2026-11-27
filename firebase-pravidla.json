@@ -33,6 +33,12 @@
             ".validate": "newData.isString() && newData.val().length <= 30000"
           }
         },
+        "batohy": {
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid && auth.token.email_verified == true && auth.token.email.endsWith('@zsostrovum.cz') && root.child('svety').child($kod).child('info').exists()",
+            ".validate": "newData.isString() && newData.val().length <= 20000"
+          }
+        },
         "signal": {
           "$komu": {
             ".write": "auth != null && auth.uid == $komu && !newData.exists()",

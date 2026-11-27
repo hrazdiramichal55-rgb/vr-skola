@@ -282,9 +282,17 @@ export default {
       programy: mikro ? [...mikro.programy] : programyNactene });
     let ulozCas = 0;
     let sit = null;                                  // hra spolu (kostkov-sit.js)
+    // ve společném světě se stavby ukládají do databáze hned; batoh, srdíčka a jídlo hráče
+    // posílám ke světu nejvýš jednou za 3 s (svety/{kod}/batohy/{uid})
+    const stavHrace = () => JSON.stringify({ batoh, lista, slot: vybranySlot, zivoty, jidlo: +jidlo.toFixed(2), statek,
+      x: +H.pos.x.toFixed(2), y: +H.pos.y.toFixed(2), z: +H.pos.z.toFixed(2) });
+    let ulozCasSit = 0;
     const uloz = () => {
+      if (sit?.jeOnline()) {
+        if (!ulozCasSit) ulozCasSit = setTimeout(() => { ulozCasSit = 0; sit?.ulozHrace(stavHrace()); }, 3000);
+        return;
+      }
       clearTimeout(ulozCas);
-      if (sit?.jeOnline()) return;                  // společný svět se ukládá do databáze, ne sem
       ulozCas = setTimeout(() => { try { localStorage.setItem(KLIC, stav()); } catch (e) {} }, 300);
     };
     const pocet = (id) => batoh[id] || 0;
@@ -1821,17 +1829,33 @@ export default {
       dilna: () => dilna,
       mujVzhled: () => nactiDilnu().hrac,
       priOtevreni: () => { if (document.pointerLockElement === renderer.domElement) document.exitPointerLock(); pc.klavesy = {}; },
-      vstupDoSveta: ({ seed: s, zmeny: z, dilna: d, zakladatel }) => {
+      vstupDoSveta: ({ seed: s, zmeny: z, dilna: d, zakladatel, hrac: ulozeny }) => {
         seed = s; zmeny = z; batoh = {}; zivoty = null; jidlo = 10; statek = {};
+        let mujStav = null; try { mujStav = ulozeny ? JSON.parse(ulozeny) : null; } catch (e) {}   // můj batoh z minula v tomto světě
+        if (mujStav) {
+          if (mujStav.batoh && typeof mujStav.batoh === 'object') batoh = mujStav.batoh;
+          if (Number.isFinite(mujStav.zivoty)) zivoty = mujStav.zivoty;
+          if (Number.isFinite(mujStav.jidlo)) jidlo = Math.min(10, Math.max(0, mujStav.jidlo));
+          if (mujStav.statek && typeof mujStav.statek === 'object') statek = mujStav.statek;
+        }
         mikro.vycisti(); mikro.programy.clear();          // programy přijdou ze společného světa
         if (d) dilna = opravDilnu(d);
         registrujVlastni(); generuj(); vycistiNezname(); postavVse();
         postavy.rozmisti(vsechnyPostavy(), seed); nastavVelikostHrace(); postavAvatar();
         posledniJas = -1; rostouci.length = 0; naplnListu();
-        if (rezim === 'uvnitr') { najdiZem(NX / 2, NZ / 2); H.vel.set(0, 0, 0); }
+        if (Array.isArray(mujStav?.lista) && mujStav.lista.length === 9) {
+          lista = mujStav.lista.map((x) => (x == null ? null : x));
+          vybranySlot = Math.min(8, Math.max(0, mujStav.slot | 0)); aktualizujVyber();
+        }
+        najdiZem(NX / 2, NZ / 2); H.vel.set(0, 0, 0);
+        if (mujStav && [mujStav.x, mujStav.y, mujStav.z].every(Number.isFinite)) {      // tam, kde jsem minule skončil
+          H.pos.set(mujStav.x, mujStav.y, mujStav.z);
+          while (narazi() && H.pos.y < NY + 10) H.pos.y += 1;
+        }
         prekresli();
-        ukazZpravu(zakladatel ? 'Společný svět je založený. Řekni ostatním kód!' : 'Jsi ve společném světě. Ahoj!', true);
+        ukazZpravu(zakladatel ? 'Společný svět je založený. Řekni ostatním kód!' : mujStav ? 'Vítej zpátky! Batoh máš, jak jsi ho nechal.' : 'Jsi ve společném světě. Ahoj!', true);
       },
+      stavHrace: () => stavHrace(),
       zpetDoMehoSveta: () => {
         let st = null; try { st = JSON.parse(localStorage.getItem(KLIC) || 'null'); } catch (e) {}
         seed = st?.seed || (Math.random() * 1e9) | 0;
@@ -2200,7 +2224,7 @@ export default {
     function rustPoli() {
       if (cas < dalsiRust) return;
       dalsiRust = cas + 2;
-      if (sit?.jeOnline() && !sit.jsemZakladatel()) return;     // ve společném světě roste u zakladatele
+      if (sit?.jeOnline() && !sit.jsemPestitel()) return;       // ve společném světě obilí „pěstuje“ jen jeden připojený hráč
       let zmena = false;
       for (const [k, id] of zmeny) {
         if (id < OBILI0 || id >= OBILI_ZRALE) continue;
@@ -2408,6 +2432,7 @@ export default {
         rustPoli();
         aktualizujObvody(dt);
         stavejPostupne();
+        if (sit?.jeOnline() && (cas % 15) < dt) uloz();     // ve společném světě i pozici a hlad každých 15 s
         aktualizujMapu();
         aktualizujSpoluhrace(dt);
         if (sit) {

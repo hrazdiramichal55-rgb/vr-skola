@@ -238,7 +238,7 @@ export function vytvorSit(api) {
       if (!snInfo.exists()) { chyba = 'Svět s kódem ' + kod + ' neexistuje.'; prace = ''; vykresli(); return; }
       const info = snInfo.val();
       const spravce = info.zakladatel === uzivatel.uid || role.superadmin;
-      const [snDilna, snZmeny, snStav] = await Promise.all(['dilna', 'zmeny', 'stav'].map((k) => f.get(f.ref(f.db, `svety/${kod}/${k}`))));
+      const [snDilna, snZmeny, snStav, snBatoh] = await Promise.all(['dilna', 'zmeny', 'stav', 'batohy/' + uzivatel.uid].map((k) => f.get(f.ref(f.db, `svety/${kod}/${k}`))));
       const stav = snStav.val() || {};
       if (stav.uzavreno && !spravce) { chyba = 'Učitel tento svět zavřel. Zkus to později.'; prace = ''; vykresli(); return; }
       await opustSvet(true);
@@ -246,7 +246,7 @@ export function vytvorSit(api) {
       snZmeny.forEach((s) => { zmeny.set(s.key.replace(/_/g, ','), s.val()); });
       let dilna = null; try { dilna = snDilna.exists() ? JSON.parse(snDilna.val()) : null; } catch (e) {}
       svet = { kod, info, zakladatel: info.zakladatel === uzivatel.uid, spravce, stav };
-      api.vstupDoSveta({ seed: info.seed, zmeny, dilna, zakladatel: svet.zakladatel, nazev: info.nazev });
+      api.vstupDoSveta({ seed: info.seed, zmeny, dilna, zakladatel: svet.zakladatel, nazev: info.nazev, hrac: typeof snBatoh.val() === 'string' ? snBatoh.val() : null });
       api.zamekStaveni?.(!!stav.zamceno && !spravce);
       const odpadl = (zprava) => () => { if (svet?.kod === kod) vyhozen(zprava); };
 
@@ -321,6 +321,7 @@ export function vytvorSit(api) {
   async function opustSvet(bezObnovy) {
     if (!svet) return;
     const kod = svet.kod;
+    await ulozHrace(api.stavHrace?.());                // batoh a srdíčka zůstanou ve světě na příště
     odhlaseni.forEach((f) => f()); odhlaseni = [];
     for (const uid of hraci.keys()) api.hrac(uid, null);
     hraci.clear(); zakazani = {};
@@ -343,6 +344,11 @@ export function vytvorSit(api) {
     if (!svet || !fb) return;
     const r = fb.ref(fb.db, `svety/${svet.kod}/programy/${klic.replace(/,/g, '_')}`);
     (json ? fb.set(r, json) : fb.remove(r)).catch(() => {});
+  }
+  // můj batoh, lišta, srdíčka, jídlo a pozice v tomto světě (JSON)
+  function ulozHrace(json) {
+    if (!svet || !fb || typeof json !== 'string' || json.length > 20000) return Promise.resolve();
+    return fb.set(fb.ref(fb.db, `svety/${svet.kod}/batohy/${uzivatel.uid}`), json).catch(() => {});
   }
   function posliDilnu(d) {
     if (!svet?.zakladatel || !fb) return;
@@ -501,6 +507,9 @@ export function vytvorSit(api) {
     jeOnline: () => !!svet,
     jsemZakladatel: () => !!svet?.zakladatel,
     jsemSpravce: () => !!svet?.spravce,
+    // obilí ve společném světě roste u jednoho hráče: toho s nejmenším uid mezi připojenými
+    jsemPestitel: () => !!svet && [uzivatel.uid, ...hraci.keys()].sort()[0] === uzivatel.uid,
+    ulozHrace,
     zobrazTlacitko: (z) => { tlacitko.hidden = !z; },
     async zrus() {
       window.removeEventListener('keydown', priKlavese, true);
