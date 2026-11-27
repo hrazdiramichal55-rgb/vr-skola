@@ -28,7 +28,10 @@ export const FIREBASE = {
   appId: '1:1070328484726:web:fea3ae27a28a3a7d90e057',
 };
 export const DOMENA = 'zsostrovum.cz';
+export const VELIKOST_SVETA = 256;                         // svět má VELIKOST × VELIKOST bloků (hra i konzole)
 export const SUPERADMIN = 'hrazdira@zsostrovum.cz';       // stejný e-mail je napsaný v pravidlech databáze
+import { vytvorHlas, ZPRAVY } from './kostkov-hlas.js';
+export { ZPRAVY };
 const VERZE_SDK = '10.12.2';
 const ZNAKY_KODU = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';      // bez 0/O a 1/I, ať se nepletou
 const TEP = 30000;                                          // jak často se obnovuje „do kdy“ u návštěvy (ms)
@@ -69,6 +72,9 @@ export function spravaSveta(kod) {
     vyhodit: (uid) => Promise.all([fb.set(r('vyhozeni/' + uid), fb.serverTimestamp()), fb.remove(r('hraci/' + uid))]),
     zablokovat: (uid, j) => Promise.all([fb.set(r('zakazani/' + uid), { j: j || 'Hráč', t: fb.serverTimestamp() }), fb.remove(r('hraci/' + uid))]),
     odblokovat: (uid) => fb.remove(r('zakazani/' + uid)),
+    hlas: (ano) => fb.set(r('stav/hlas'), !!ano),
+    rozhlas: (uid) => fb.set(r('stav/rozhlas'), uid || null),
+    ztlumit: (uid, ano) => fb.set(r('stav/ztlumeni/' + uid), ano ? true : null),
     async smazat(zakladatel) {
       await fb.remove(fb.ref(fb.db, `navstevy/${kod}`)).catch(() => {});
       if (zakladatel) await fb.remove(fb.ref(fb.db, `ucitelskeSvety/${zakladatel}/${kod}`)).catch(() => {});
@@ -119,6 +125,13 @@ const CSS = `
 .ks-seznam > div{display:flex;gap:8px;align-items:center;background:#232c42;border-radius:10px;padding:6px 10px}
 .ks-seznam > div > span{flex:1}
 .ks-mala{font-size:13px!important;color:#9fb3cc!important}
+.ks-zpravy{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);z-index:55;display:grid;grid-template-columns:repeat(3,auto);gap:6px;background:rgba(15,20,32,.92);border:2px solid #4a5a78;border-radius:14px;padding:10px;font:600 15px system-ui,sans-serif}
+.ks-zpravy[hidden]{display:none!important}
+.ks-zpravy button{color:#fff;background:#2a3550;border:2px solid #4a5a78;border-radius:10px;padding:8px 12px;cursor:pointer;text-align:left}
+.ks-zpravy button:hover,.ks-zpravy button:focus-visible{border-color:#ffd36b;outline:none}
+.ks-zpravy b{color:#ffd36b;margin-right:6px}
+.ks-mic{position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:31;font:700 15px system-ui,sans-serif;color:#fff;background:#b8422e;border-radius:999px;padding:6px 14px;box-shadow:0 2px 10px rgba(0,0,0,.4)}
+.ks-mic[hidden]{display:none!important}
 .ks-ucitel{border:2px solid #ffd36b;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}
 `;
 
@@ -127,7 +140,16 @@ export function vytvorSit(api) {
   const styl = document.createElement('style'); styl.textContent = CSS;
   const tlacitko = document.createElement('button'); tlacitko.type = 'button'; tlacitko.className = 'ks-tl'; tlacitko.textContent = 'Hrát spolu';
   const okno = document.createElement('div'); okno.className = 'ks-okno'; okno.hidden = true;
-  document.body.append(styl, tlacitko, okno);
+  const menuZprav = document.createElement('div'); menuZprav.className = 'ks-zpravy'; menuZprav.hidden = true;
+  menuZprav.setAttribute('role', 'menu'); menuZprav.setAttribute('aria-label', 'Rychlé zprávy');
+  ZPRAVY.forEach((t, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem');
+    b.innerHTML = `<b>${i < 9 ? i + 1 : i === 9 ? 0 : ''}</b>`; b.append(t);
+    b.onclick = () => posliZpravu(i);
+    menuZprav.append(b);
+  });
+  const ukazatelMic = document.createElement('div'); ukazatelMic.className = 'ks-mic'; ukazatelMic.hidden = true; ukazatelMic.textContent = '🎙 Mluvíš…';
+  document.body.append(styl, tlacitko, okno, menuZprav, ukazatelMic);
   tlacitko.onclick = () => { api.priOtevreni?.(); okno.hidden = false; vykresli(); };
   okno.onclick = (e) => { if (e.target === okno) zavriOkno(); };
   const zavriOkno = () => { okno.hidden = true; };
@@ -139,6 +161,7 @@ export function vytvorSit(api) {
   let posledniPoslano = 0, posledniPoz = '';
   let navsteva = null, tep = 0;    // záznam o připojení (kdo, kdy, jak dlouho)
   const hraci = new Map();         // uid → { data }
+  let hlas = null, mluvimTed = false;
   let zakazani = {};               // uid → { j } (vidí jen správce)
 
   // ---------- přihlášení ----------
@@ -254,6 +277,8 @@ export function vytvorSit(api) {
         const st = s.val() || {};
         svet.stav = st;
         api.zamekStaveni?.(!!st.zamceno && !svet.spravce);
+        hlas?.nastavStav(st);
+        if (hlas && !hlas.povoleno() && mluvimTed) mluv(false);
         if (st.svolat && !prvni.svolat && !svet.spravce) api.teleport?.(st.svolat.x, st.svolat.y, st.svolat.z);
         if (st.cas && !prvni.cas) api.nastavCas?.(st.cas.noc);
         prvni.svolat = false; prvni.cas = false;
@@ -274,6 +299,8 @@ export function vytvorSit(api) {
         }, odpadl('Učitel ti zakázal vstup do tohoto světa.')));
       }
       // já: vzhled jednou, pozice průběžně; po odpojení se záznam smaže
+      hlas = vytvorHlas({ fb: f, kod, uid: uzivatel.uid });
+      hlas.nastavStav(svet.stav);
       const ja = f.ref(f.db, `svety/${kod}/hraci/${uzivatel.uid}`);
       await f.set(ja, { j: jmeno, v: JSON.stringify(api.mujVzhled()), x: 0, y: 0, z: 0, r: 0, t: f.serverTimestamp() });
       f.onDisconnect(ja).remove();
@@ -297,6 +324,7 @@ export function vytvorSit(api) {
     odhlaseni.forEach((f) => f()); odhlaseni = [];
     for (const uid of hraci.keys()) api.hrac(uid, null);
     hraci.clear(); zakazani = {};
+    hlas?.zrus(); hlas = null; mluvimTed = false; ukazatelMic.hidden = true; menuZprav.hidden = true;
     clearInterval(tep);
     if (navsteva) { const n = navsteva; navsteva = null; try { await fb.set(fb.child(n, 'do'), fb.serverTimestamp()); await fb.onDisconnect(fb.child(n, 'do')).cancel(); } catch (e) {} }
     try { await fb.remove(fb.ref(fb.db, `svety/${kod}/hraci/${uzivatel.uid}`)); } catch (e) {}
@@ -329,6 +357,23 @@ export function vytvorSit(api) {
     posledniPoslano = t; posledniPoz = klic;
     fb.update(fb.ref(fb.db, `svety/${svet.kod}/hraci/${uzivatel.uid}`), { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), r: +p.r.toFixed(2) }).catch(() => {});
   }
+  function mluv(ano) {                    // držení tlačítka pro mluvení
+    if (!svet || !hlas) return 'offline';
+    if (ano && !hlas.povoleno()) return 'zakazano';
+    if (ano && hlas.ztlumen()) return 'ztlumen';
+    hlas.mluv(ano);
+    if (mluvimTed !== !!ano) {
+      mluvimTed = !!ano; ukazatelMic.hidden = !mluvimTed;
+      fb.update(fb.ref(fb.db, `svety/${svet.kod}/hraci/${uzivatel.uid}`), { mluvi: mluvimTed }).catch(() => {});
+    }
+    return 'ok';
+  }
+  function posliZpravu(i) {
+    menuZprav.hidden = true;
+    if (!svet || !fb || !ZPRAVY[i]) return;
+    fb.update(fb.ref(fb.db, `svety/${svet.kod}/hraci/${uzivatel.uid}`), { m: { i, t: Date.now() } }).catch(() => {});
+    api.mojeZprava?.(ZPRAVY[i]);
+  }
   function posliVzhled() {
     if (!svet || !fb) return;
     fb.update(fb.ref(fb.db, `svety/${svet.kod}/hraci/${uzivatel.uid}`), { v: JSON.stringify(api.mujVzhled()) }).catch(() => {});
@@ -357,10 +402,19 @@ export function vytvorSit(api) {
     r2.append(
       tl('Den', proved(() => s.den(false))), tl('Noc', proved(() => s.den(true))),
       tl(st.uzavreno ? 'Otevřít svět' : 'Zavřít svět', proved(() => s.zavrit(!st.uzavreno), st.uzavreno ? 'Svět je otevřený.' : 'Svět je zavřený, nikdo nový se nepřipojí.'), st.uzavreno ? 'zap' : ''));
-    u.append(r1, r2);
+    const r3 = el('div', '', 'ks-radek');
+    r3.append(
+      tl(st.hlas ? 'Zakázat mikrofony' : 'Povolit mikrofony', proved(() => s.hlas(!st.hlas), st.hlas ? 'Mikrofony jsou vypnuté.' : 'Žáci můžou mluvit (drží Q nebo páčku).'), st.hlas ? 'zap' : ''),
+      tl(st.rozhlas === uzivatel.uid ? 'Vypnout rozhlas' : 'Mluvit ke všem (rozhlas)', proved(() => s.rozhlas(st.rozhlas === uzivatel.uid ? null : uzivatel.uid),
+        st.rozhlas === uzivatel.uid ? 'Rozhlas vypnutý.' : 'Rozhlas: drž Q a uslyší tě všichni.'), st.rozhlas === uzivatel.uid ? 'zap' : ''));
+    if (!st.hlas && st.rozhlas !== uzivatel.uid) r3.lastChild.disabled = true;
+    u.append(r1, r2, r3);
     const seznam = el('div', '', 'ks-seznam');
     for (const [uid, h] of hraci) {
-      const radek = el('div'); radek.append(el('span', h.j || 'Hráč'),
+      const ztl = !!st.ztlumeni?.[uid];
+      const radek = el('div'); radek.append(el('span', (h.mluvi ? '🎙 ' : '') + (h.j || 'Hráč')),
+        tl('Jít za ním', () => { api.jdiZa?.(h.x, h.y, h.z, h.j); zavriOkno(); }, 'mala'),
+        tl(ztl ? 'Zrušit ztlumení' : 'Ztlumit', proved(() => s.ztlumit(uid, !ztl)), 'mala' + (ztl ? ' zap' : '')),
         tl('Vyhodit', proved(() => s.vyhodit(uid), (h.j || 'Hráč') + ' byl(a) odpojen(a).'), 'mala'),
         tl('Zablokovat', proved(() => s.zablokovat(uid, h.j), (h.j || 'Hráč') + ' má zakázaný vstup.'), 'mala'));
       seznam.append(radek);
@@ -437,7 +491,11 @@ export function vytvorSit(api) {
   zkusDrivejsiPrihlaseni();
 
   return {
-    posliBlok, posliDilnu, posliPozici, posliVzhled, posliProgram,
+    posliBlok, posliDilnu, posliPozici, posliVzhled, posliProgram, mluv,
+    otevriZpravy() { if (svet) { menuZprav.hidden = !menuZprav.hidden; } return !!svet; },
+    zpravyOtevrene: () => !menuZprav.hidden,
+    zpravaKlavesou(n) { if (menuZprav.hidden) return false; const i = n === 0 ? 9 : n - 1; posliZpravu(i); return true; },
+    aktualizujHlas(ja) { hlas?.aktualizuj(ja, hraci); },
     jeOnline: () => !!svet,
     jsemZakladatel: () => !!svet?.zakladatel,
     jsemSpravce: () => !!svet?.spravce,
@@ -445,7 +503,7 @@ export function vytvorSit(api) {
     async zrus() {
       window.removeEventListener('keydown', priKlavese, true);
       await opustSvet(true);
-      styl.remove(); tlacitko.remove(); okno.remove();
+      styl.remove(); tlacitko.remove(); okno.remove(); menuZprav.remove(); ukazatelMic.remove();
     },
   };
 }

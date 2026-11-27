@@ -54,6 +54,8 @@ export const CHOVANI_ZVIRAT = {
   nasleduje: 'Chodí za hráčem',
   leta: 'Létá',
   stoji: 'Stojí na místě',
+  utoci: 'Útočí na hráče (jako medvěd)',
+  plave: 'Plave ve vodě (jako žralok)',
 };
 // co zvíře dá, když ho hráč nakrmí obilím (statek)
 export const PRODUKTY = { '': 'Nic', vejce: 'Vejce', mleko: 'Mléko', vlna: 'Vlnu' };
@@ -89,6 +91,15 @@ export const ZVIRATA_STATKU = [
   { n: 'Kravička', hlava: '#f4f2ea', telo: '#f4f2ea', nohy: '#3a3a3a', velikost: 1.2, chovani: 'chodi', rychlost: 0.7, pocet: 2, hlas: 0.6, zvuk: 'Bůůů!', produkt: 'mleko',
     oblicej: nakresli((x, y) => (y < 2 && (x < 3 || x > 12)) ? '#d8c8a0' : ((x === 4 || x === 11) && y === 6) ? '#222222'
       : (y >= 9 && x >= 4 && x <= 11) ? (((x === 6 || x === 9) && y === 11) ? '#8a4a4a' : '#e8a6a6') : (x < 6 && y < 7) ? '#3a3a3a' : '#f4f2ea') },
+];
+
+// divoká zvířata: zraňují hráče v Přežití (do starších Dílen se doplní samy)
+export const ZVIRATA_DIVOCINA = [
+  { n: 'Medvěd', hlava: '#6b4a2e', telo: '#5a3c22', nohy: '#3a2614', velikost: 1.5, chovani: 'utoci', rychlost: 1.7, pocet: 3, hlas: 0.5, zvuk: 'Brumm!', produkt: '',
+    oblicej: nakresli((x, y) => (y < 3 && (x < 4 || x > 11)) ? '#3a2614' : ((x === 4 || x === 11) && y === 6) ? '#111111'
+      : (y >= 9 && x >= 5 && x <= 10) ? ((y === 10 && (x === 7 || x === 8)) ? '#111111' : '#c8a070') : '#6b4a2e') },
+  { n: 'Žralok', hlava: '#7a8a9a', telo: '#6a7a8a', nohy: '#5a6a7a', velikost: 1.6, chovani: 'plave', rychlost: 2.2, pocet: 3, hlas: 0.6, zvuk: 'Chňap!', produkt: '',
+    oblicej: nakresli((x, y) => ((x === 3 || x === 12) && y === 5) ? '#111111' : (y >= 10 && y <= 12) ? (x % 2 === y % 2 ? '#ffffff' : '#3a1a1a') : y > 12 ? '#e8eef4' : '#7a8a9a') },
 ];
 
 export function vychoziDilna() {
@@ -135,6 +146,7 @@ export function vychoziDilna() {
         oblicej: nakresli((x, y) => (y < 3 && (x < 4 || x > 11)) ? '#33241c' : ((x === 5 || x === 10) && y === 7) ? '#ff5a3a'
           : (y === 11 && (x === 6 || x === 9)) ? '#ffffff' : '#5a4436') },
       ...ZVIRATA_STATKU,
+      ...ZVIRATA_DIVOCINA,
     ],
     hrac: { n: 'Já', hlava: '#f0c39a', telo: '#2f6fd6', ruce: '#f0c39a', nohy: '#333333', velikost: 1,
       oblicej: nakresli((x, y) => ((x === 5 || x === 10) && (y === 6 || y === 7)) ? '#222222'
@@ -185,6 +197,7 @@ export function opravDilnu(d) {
       nohy: barva(h.nohy, '#333333'), velikost: cislo(h.velikost, 0.5, 1.5, 1), oblicej: px(h.oblicej) }; })(),
     pravidla: Object.fromEntries(Object.entries(PRAVIDLA).map(([k, p]) => [k, cislo(d.pravidla?.[k], p.min, p.max, p.vychozi)])),
     statek: d.statek ? 1 : 0,
+    divocina: d.divocina ? 1 : 0,
   };
 }
 

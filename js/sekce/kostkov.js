@@ -32,8 +32,8 @@
 // =====================================================================
 import * as THREE from 'three';
 import { vytvorTlacitko, vytvorPanel, pozadiPanelu, zaobleny, stitek } from '../ui.js';
-import { nactiDilnu, ulozDilnu, otevriDilnu, bunkyStromu, prumernaBarva, SILA_UROVNE, opravDilnu, ZVIRATA_STATKU } from './kostkov-dilna.js';
-import { vytvorSit } from './kostkov-sit.js';
+import { nactiDilnu, ulozDilnu, otevriDilnu, bunkyStromu, prumernaBarva, SILA_UROVNE, opravDilnu, ZVIRATA_STATKU, ZVIRATA_DIVOCINA } from './kostkov-dilna.js';
+import { vytvorSit, ZPRAVY, VELIKOST_SVETA } from './kostkov-sit.js';
 import { vytvorPostavy, sestavPostavu } from './kostkov-postavy.js';
 import * as zvuky from './kostkov-zvuky.js';
 import { vytvorRozhrani } from './kostkov-rozhrani.js';
@@ -42,7 +42,7 @@ import { blokyObvodu, tezbaObvodu, receptyObvodu, kresliDlazdiceObvodu, vytvorOb
 import { vytvorMikro } from './kostkov-mikro.js';
 import { otevriEditor } from './kostkov-programy.js';
 
-const NX = 128, NZ = 128, NY = 32, CH = 16, NCX = NX / CH, NCZ = NZ / CH, MORE = 9;
+const NX = VELIKOST_SVETA, NZ = VELIKOST_SVETA, NY = 32, CH = 16, NCX = NX / CH, NCZ = NZ / CH, MORE = 9;
 const KLIC = 'vr-skola-kostkov-v1';
 const PLOCHA = NX * NZ / 4096;                             // kolikrát je svět větší než původní 64 × 64
 const STUL = { y: 0.78, z: -0.9, meritko: 1.2 / NX };   // stůl se světem širokým 1,2 m
@@ -301,6 +301,11 @@ export default {
         if (dilna.zvirata.length < 12 && !dilna.zvirata.some((x) => x.n === z.n)) dilna.zvirata.push(JSON.parse(JSON.stringify(z)));
       for (const z of dilna.zvirata) if (z.n === 'Ovečka' && !z.produkt) z.produkt = 'vlna';
       dilna.statek = 1; ulozDilnu(dilna);
+    }
+    if (!dilna.divocina) {                   // starší Dílna: doplnit medvěda a žraloka
+      for (const z of ZVIRATA_DIVOCINA)
+        if (dilna.zvirata.length < 12 && !dilna.zvirata.some((x) => x.n === z.n)) dilna.zvirata.push(JSON.parse(JSON.stringify(z)));
+      dilna.divocina = 1; ulozDilnu(dilna);
     }
     const pravidla = () => dilna.pravidla;
     const atlasCanvas = vytvorAtlas();
@@ -611,6 +616,7 @@ export default {
         }
       }
       const slot = kusy[cx + cz * NCX] || (kusy[cx + cz * NCX] = [null, null, null, null, null]);
+      postavene.add(cx + cz * NCX);
       out.forEach((o, k) => {
         if (slot[k]) { mapa.remove(slot[k]); slot[k].geometry.dispose(); slot[k] = null; }
         if (!o.i.length) return;
@@ -624,7 +630,29 @@ export default {
         mapa.add(m); slot[k] = m;
       });
     }
-    const postavVse = () => { for (let cz = 0; cz < NCZ; cz++) for (let cx = 0; cx < NCX; cx++) postavKus(cx, cz); };
+    // Velký svět se staví postupně: každý snímek pár kousků nejblíž hráči (ve VR méně).
+    // Kousky daleko od hráče se nestaví vůbec a hotové se schovají (dál je stejně mlha).
+    const postavene = new Set();
+    function postavVse() {                         // nový nebo přegenerovaný svět: všechno postavit znovu
+      postavene.clear();
+      for (const slot of kusy) if (slot) for (const m of slot) if (m) m.visible = false;
+    }
+    function stavejPostupne() {
+      const vr = renderer.xr.isPresenting;
+      let fx = NX / 2, fz = NZ / 2, R = vr ? 96 : Infinity;
+      if (rezim === 'uvnitr') { fx = H.pos.x; fz = H.pos.z; R = vr ? 64 : 72; }
+      const kandidati = [];
+      for (let cz = 0; cz < NCZ; cz++) for (let cx = 0; cx < NCX; cx++) {
+        const i = cx + cz * NCX, d = Math.hypot((cx + 0.5) * CH - fx, (cz + 0.5) * CH - fz);
+        const blizko = d <= R + CH;
+        const slot = kusy[i];
+        if (slot) for (const m of slot) if (m) m.visible = blizko && postavene.has(i);
+        if (blizko && !postavene.has(i)) kandidati.push([d, cx, cz]);
+      }
+      kandidati.sort((a, b) => a[0] - b[0]);
+      const rozpocet = vr ? 2 : (postavene.size < 16 ? 16 : 6);
+      for (let k = 0; k < Math.min(rozpocet, kandidati.length); k++) postavKus(kandidati[k][1], kandidati[k][2]);
+    }
     function prestavOkoli(x, z) {
       const cx = Math.floor(x / CH), cz = Math.floor(z / CH), s = new Set([cx + ',' + cz]);
       if (x % CH === 0 && cx > 0) s.add((cx - 1) + ',' + cz);
@@ -729,6 +757,11 @@ export default {
     const postavy = vytvorPostavy(mapa, { NX, NZ, NY, get, pevne, VODA, TRAVA, hash, nasobekPoctu: Math.sqrt(PLOCHA),
       priReci: (def) => zvuky.rekni(def.rec, def.hlas ?? 1, rezim === 'stul' ? 0.6 : 1),
       ohrada: (x, y, z) => get(Math.floor(x), Math.floor(y), Math.floor(z)) === PLOT,
+      priUtoku: (def) => {                           // medvěd nebo žralok kousl hráče
+        if (rezim !== 'uvnitr' || hra !== 'preziti' || !maxZivotu()) return;
+        zran(1, def.n + ' tě zranil! Uteč, nebo ho odežeň ranou (levé tlačítko).');
+        for (let i = 0; i < 2; i++) { const gp = ovladac(i).userData.zdroj?.gamepad; vibruj(gp, 1, 150); }
+      },
       priProduktu: (def, p) => {                     // nakrmené zvíře za chvíli něco dá
         const vec = PRODUKT_ZVIRETE[def.produkt];
         if (!vec || hra !== 'preziti') return;
@@ -752,7 +785,7 @@ export default {
       get: (x, y, z) => get(x, y, z), get zmeny() { return zmeny; }, jeNoc: () => jeNoc(), mikro,
       nastavVzhled: (x, y, z, id) => { setRaw(x, y, z, id); kusyKPrestaveni.add(Math.floor(x / CH) + ',' + Math.floor(z / CH)); },
     });
-    let casObvodu = 0;
+    let casObvodu = 0, dalsiUder = 0;
     function aktualizujObvody(dt) {
       casObvodu += dt;
       if (casObvodu >= 0.125) {                      // obvody počítám 8× za sekundu
@@ -1650,6 +1683,9 @@ export default {
       }
       pc.klavesy[e.code] = true;
       const n = +e.key, s = polozitelne();
+      if (e.code === 'KeyT') { if (!sit?.otevriZpravy()) ukazZpravu('Rychlé zprávy fungují ve společném světě (Hrát spolu).', false); return; }
+      if (e.code === 'KeyQ' && !e.repeat) { mluvKlavesou(true); return; }
+      if (sit?.zpravyOtevrene() && /^Digit\d$/.test(e.code)) { sit.zpravaKlavesou(+e.code.slice(5)); return; }
       if (n >= 1 && n <= 9) { if (uvnitrPC()) vyberSlot(n - 1); else if (s[n - 1] !== undefined) vyber(s[n - 1]); }
       if (e.code === 'KeyN') preskocCas(0.25);         // posunout čas o čtvrt dne
       if (e.code === 'KeyM') { zvuky.nastavZapnuto(!zvuky.jeZapnuto()); prekresli(); uloz(); }
@@ -1658,7 +1694,19 @@ export default {
       if (e.code === 'KeyE') rozhrani.otevri('batoh');
       if (e.code === 'KeyV') tretiOsoba = !tretiOsoba;
     };
-    const priPusteniKlavesy = (e) => { pc.klavesy[e.code] = false; };
+    const priPusteniKlavesy = (e) => { pc.klavesy[e.code] = false; if (e.code === 'KeyQ') mluvKlavesou(false); };
+    // mluvení: PC drží Q, VR drží stisknutou páčku
+    let mluvimKlavesou = false;
+    function mluvKlavesou(ano) {
+      if (ano === mluvimKlavesou) return;
+      mluvimKlavesou = ano;
+      const v = sit?.mluv(ano);
+      if (!ano) return;
+      if (v === 'offline') ukazZpravu('Mluvit jde ve společném světě (Hrát spolu).', false);
+      else if (v === 'zakazano') ukazZpravu('Mikrofony teď učitel nepovolil.', false);
+      else if (v === 'ztlumen') ukazZpravu('Učitel tě ztlumil.', false);
+      if (v !== 'ok') mluvimKlavesou = false;
+    }
     const priZtrateFokusu = () => { pc.klavesy = {}; mysDrzi = false; };
     const priKolecku = (e) => { if (uvnitrPC() && !rozhrani.jeOtevreno()) vyberSlot(vybranySlot + (e.deltaY > 0 ? 1 : -1)); };
     const priZamceni = () => {
@@ -1755,6 +1803,7 @@ export default {
     }
     function aktualizujSpoluhrace(dt) {
       for (const h of spoluhraci.values()) {
+        if (h.bublina && cas > h.bublinaDo) { h.g.remove(h.bublina); h.bublina.material.map.dispose(); h.bublina.material.dispose(); h.bublina = null; }
         const p = h.g.position, pred = p.clone();
         p.lerp(h.cil, Math.min(1, dt * 10));
         let dr = h.r - h.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr));
@@ -1831,6 +1880,31 @@ export default {
         }
         h.cil.set(data.x || 0, data.y || 0, data.z || 0);
         h.r = (data.r || 0) + Math.PI;
+        h.j = data.j || 'Hráč';
+        // rychlá zpráva: bublina nad hlavou na 5 s
+        if (data.m && data.m.t !== h.zpravaT && ZPRAVY[data.m.i]) {
+          const prvni = h.zpravaT === undefined; h.zpravaT = data.m.t;
+          if (!prvni || Date.now() - data.m.t < 5000) {
+            if (h.bublina) { h.g.remove(h.bublina); h.bublina.material.map.dispose(); h.bublina.material.dispose(); }
+            h.bublina = stitek(ZPRAVY[data.m.i], { sirka: 1.4, pismo: 44 });
+            h.bublina.position.y = h.g.userData.vyska + 0.95; h.bublina.material.depthTest = false; h.bublina.renderOrder = 6;
+            h.g.add(h.bublina); h.bublinaDo = cas + 5;
+            zvuky.klik?.();
+          }
+        }
+        // mikrofon nad hlavou, když mluví
+        if (!!data.mluvi !== !!h.mluvi) {
+          h.mluvi = !!data.mluvi;
+          if (!h.ikonaMic) { h.ikonaMic = stitek('🎙', { sirka: 0.35, pismo: 64 }); h.ikonaMic.position.y = h.g.userData.vyska + 0.7; h.g.add(h.ikonaMic); }
+          h.ikonaMic.visible = h.mluvi;
+        }
+      },
+      mojeZprava: (t) => ukazZpravu('Ty: ' + t, true),
+      jdiZa: (x, y, z, j) => {
+        if (rezim !== 'uvnitr') { ukazZpravu('Nejdřív vstup do světa.', false); return; }
+        H.pos.set(x + 1, y, z); H.vel.set(0, 0, 0);
+        while (narazi() && H.pos.y < NY) H.pos.y += 1;
+        ukazZpravu('Jsi u hráče ' + (j || '') + '.', true);
       },
     });
     sit = vytvorSitHry();
@@ -2030,6 +2104,9 @@ export default {
 
     function ovladaniVR(dt) {
       let jdu = 0;
+      let packa = false;
+      for (let i = 0; i < 2; i++) if (ovladac(i).userData.zdroj?.gamepad?.buttons[3]?.pressed) packa = true;
+      if (packa !== mluvimKlavesou) mluvKlavesou(packa);
       for (let i = 0; i < 2; i++) {
         const zdroj = ovladac(i).userData.zdroj, gp = zdroj?.gamepad;
         if (!gp) continue;
@@ -2108,7 +2185,7 @@ export default {
       if (!maxJidla()) return;
       const jde = rezim === 'uvnitr' && (Math.abs(H.vel.x) + Math.abs(H.vel.z)) > 0.3;
       jidlo = Math.max(0, jidlo - dt * pravidla().hlad / 75 * (jde ? 1.6 : 1));
-      if (jidlo <= 0 && maxZivotu() && cas > dalsiHlad) { dalsiHlad = cas + 6; zran(1, 'Máš hlad! Sněz jablko nebo chléb.'); }
+      if (jidlo <= 0 && maxZivotu() && cas > dalsiHlad) { dalsiHlad = cas + 10; zran(1, 'Máš hlad! Sněz jablko nebo chléb.'); }
       const cele = Math.ceil(jidlo);
       if (cele !== posledniJidlo) { posledniJidlo = cele; kresliHlavicku(); }
     }
@@ -2237,6 +2314,7 @@ export default {
         aktualizujHlad(dt);
         rustPoli();
         aktualizujObvody(dt);
+        stavejPostupne();
         aktualizujSpoluhrace(dt);
         if (sit) {
           sit.zobrazTlacitko(!vVR && !zavritDilnu && !rozhrani.jeOtevreno());
@@ -2244,10 +2322,12 @@ export default {
             let r = pc.yaw;
             if (vVR) { camera.getWorldDirection(smerHrace); smerHrace.applyAxisAngle(OSA_Y, -otoceni); r = Math.atan2(-smerHrace.x, -smerHrace.z); }
             sit.posliPozici({ x: H.pos.x, y: H.pos.y, z: H.pos.z, r });
+            sit.aktualizujHlas({ x: H.pos.x, y: H.pos.y, z: H.pos.z, r });
           }
         }
         // postavičky: uvnitř světa reagují na hráče, na stole na místo, kam se ukazuje
-        const kdeHrac = rezim === 'uvnitr' ? { x: H.pos.x, y: H.pos.y, z: H.pos.z, lakadlo: KRMIVO.has(lista[vybranySlot]) }
+        const kdeHrac = rezim === 'uvnitr' ? { x: H.pos.x, y: H.pos.y, z: H.pos.z, lakadlo: KRMIVO.has(lista[vybranySlot]),
+          ohrozeny: hra === 'preziti' && !!maxZivotu(), veVode: get(Math.floor(H.pos.x), Math.floor(H.pos.y + 0.5), Math.floor(H.pos.z)) === VODA }
           : posledniMireni ? { x: posledniMireni.x + .5, y: posledniMireni.y + 1, z: posledniMireni.z + .5 } : null;
         postavy.aktualizuj(dt, kdeHrac, pravidla().gravitace);
 
@@ -2290,6 +2370,22 @@ export default {
           } else if (mysDrzi && mysXY) {
             const ray = paprsekMysi(mysXY[0], mysXY[1]).clone();
             if (!mirisNaPaletu(ray)) tezim = { h: trefBlok(ray), gp: null };
+          }
+        }
+        // rána do zvířete (medvěda, žraloka…) má přednost před těžbou bloku
+        if (tezim && rezim === 'uvnitr') {
+          let ray = null;
+          if (vVR) { for (let i = 0; i < 2 && !ray; i++) if (ovladac(i).userData.zdroj?.gamepad?.buttons[0]?.pressed) ray = paprsekOvladace(ovladac(i)).clone(); }
+          else ray = zamceno ? paprsekStred().clone() : mysXY ? paprsekMysi(mysXY[0], mysXY[1]).clone() : null;
+          const blok = tezim.h ? tezim.h.vzdalenost ?? 4 : 4;
+          if (ray && postavy.zvireNaPaprsku(ray, Math.min(4, blok + 0.3))) {
+            if (cas > dalsiUder) {
+              dalsiUder = cas + 0.45;
+              const zv = postavy.uder(ray, 4);
+              machni(); zvuky.au?.();
+              if (zv && (zv.chovani === 'utoci' || zv.chovani === 'plave')) ukazZpravu(zv.n + ' utíká!', true);
+            }
+            tezim = null;
           }
         }
         let nasobek = 1;

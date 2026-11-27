@@ -56,6 +56,7 @@ th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--linka);white
 th{color:var(--muted);font-weight:600}
 details summary{cursor:pointer;font-weight:600}
 .chyba{color:var(--pozor)}
+.mapa{display:block;width:min(100%,520px);aspect-ratio:1;image-rendering:pixelated;border:1px solid var(--linka);border-radius:10px;background:#1d3a24}
 .prazdne{color:var(--muted);font-style:italic}
 </style>
 </head>
@@ -68,7 +69,7 @@ details summary{cursor:pointer;font-weight:600}
   <div id="obsah"><div class="karta"><p>Načítám…</p></div></div>
 </main>
 <script type="module">
-import { nactiFirebase, zjistiRoli, spravaSveta, zalozSvetUcitele, klicEmailu, krestniJmeno, DOMENA, SUPERADMIN } from './js/sekce/kostkov-sit.js';
+import { nactiFirebase, zjistiRoli, spravaSveta, zalozSvetUcitele, klicEmailu, krestniJmeno, DOMENA, SUPERADMIN, VELIKOST_SVETA } from './js/sekce/kostkov-sit.js';
 import { nactiDilnu } from './js/sekce/kostkov-dilna.js';
 
 const $ = (s) => document.querySelector(s);
@@ -195,7 +196,9 @@ function kartaSveta(sv) {
   const hraciEl = el('div', '', 'stitky');
   const zakazaniEl = el('div', '', 'stitky');
   const navstevyEl = el('div');
-  box.append(hlava, stavy, ovladani, el('p', 'Hráči právě ve světě:', 'mala'), hraciEl, zakazaniEl, navstevyEl);
+  const mapa = el('canvas', null, 'mapa'); mapa.width = mapa.height = 520; mapa.setAttribute('role', 'img');
+  const mapaObal = el('details'); mapaObal.append(el('summary', 'Mapa – kde žáci jsou'), mapa, el('p', 'Tečky jsou hráči, žlutě učitel. Červený kroužek = právě mluví. Mapa se mění živě.', 'mala'));
+  box.append(hlava, stavy, ovladani, el('p', 'Hráči právě ve světě:', 'mala'), hraciEl, zakazaniEl, mapaObal, navstevyEl);
   let stav = {}, hraci = {}, zakazani = {}, info = {};
   const odhl = [];
   const chyba = (e) => alert('Nepovedlo se (' + (e.code || e.message) + ').');
@@ -209,6 +212,7 @@ function kartaSveta(sv) {
     stavy.append(el('span', pocet ? pocet + (pocet === 1 ? ' hráč online' : pocet < 5 ? ' hráči online' : ' hráčů online') : 'nikdo nehraje', 'stav' + (pocet ? ' online' : '')));
     if (stav.zamceno) stavy.append(el('span', 'stavění zamčené', 'stav zamceno'));
     if (stav.uzavreno) stavy.append(el('span', 'svět zavřený', 'stav zavreno'));
+    if (stav.hlas) stavy.append(el('span', 'mikrofony povolené', 'stav online'));
     ovladani.innerHTML = '';
     const ja = hraci[u.uid];
     const svolat = tl('Svolat žáky ke mně', akce(() => s.svolat(ja.x, ja.y, ja.z)));
@@ -216,13 +220,15 @@ function kartaSveta(sv) {
     ovladani.append(
       tl(stav.zamceno ? 'Odemknout stavění' : 'Zamknout stavění', akce(() => s.zamknout(!stav.zamceno)), stav.zamceno ? 'zap' : ''),
       svolat, tl('Den', akce(() => s.den(false))), tl('Noc', akce(() => s.den(true))),
+      tl(stav.hlas ? 'Zakázat mikrofony' : 'Povolit mikrofony', akce(() => s.hlas(!stav.hlas)), stav.hlas ? 'zap' : ''),
       tl(stav.uzavreno ? 'Otevřít svět' : 'Zavřít svět', akce(() => s.zavrit(!stav.uzavreno)), stav.uzavreno ? 'zap' : ''),
       tl('Smazat svět', akce(async () => { if (confirm('Opravdu smazat svět ' + kod + '? Stavby i záznamy o návštěvách zmizí a nejde to vrátit.')) await s.smazat(sv.uid); }), 'nebezpecne'));
     hraciEl.innerHTML = '';
     for (const [uid, h] of Object.entries(hraci)) {
       const st = el('span', '', 'stitek');
-      st.append(el('span', h.j || 'Hráč'));
-      if (uid !== u.uid) st.append(tl('Vyhodit', akce(() => s.vyhodit(uid))), tl('Zablokovat', akce(() => s.zablokovat(uid, h.j))));
+      st.append(el('span', (h.mluvi ? '🎙 ' : '') + (h.j || 'Hráč')));
+      const ztl = !!stav.ztlumeni?.[uid];
+      if (uid !== u.uid) st.append(tl(ztl ? 'Zrušit ztlumení' : 'Ztlumit', akce(() => s.ztlumit(uid, !ztl))), tl('Vyhodit', akce(() => s.vyhodit(uid))), tl('Zablokovat', akce(() => s.zablokovat(uid, h.j))));
       hraciEl.append(st);
     }
     zakazaniEl.innerHTML = '';
@@ -230,6 +236,22 @@ function kartaSveta(sv) {
     if (zak.length) {
       zakazaniEl.append(el('span', 'Zablokovaní:', 'mala'));
       for (const [uid, z] of zak) { const st = el('span', '', 'stitek'); st.append(el('span', z.j || 'Hráč'), tl('Povolit', akce(() => s.odblokovat(uid)))); zakazaniEl.append(st); }
+    }
+  }
+  function kresliMapu() {
+    const c = mapa.getContext('2d'), W = mapa.width, k = W / VELIKOST_SVETA;
+    c.fillStyle = '#1d3a24'; c.fillRect(0, 0, W, W);
+    c.strokeStyle = 'rgba(255,255,255,.08)'; c.lineWidth = 1;
+    for (let i = 0; i <= VELIKOST_SVETA; i += 16) { c.beginPath(); c.moveTo(i * k, 0); c.lineTo(i * k, W); c.moveTo(0, i * k); c.lineTo(W, i * k); c.stroke(); }
+    c.font = '600 13px system-ui, sans-serif'; c.textAlign = 'center';
+    const seznam = Object.entries(hraci);
+    mapa.setAttribute('aria-label', seznam.length ? 'Mapa: ' + seznam.map(([, h]) => h.j).join(', ') : 'Mapa: nikdo nehraje');
+    for (const [uid, h] of seznam) {
+      const x = (h.x || 0) * k, y = (h.z || 0) * k, ucitel = uid === info.zakladatel;
+      if (h.mluvi) { c.strokeStyle = '#ff5a3c'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 10, 0, Math.PI * 2); c.stroke(); }
+      c.fillStyle = ucitel ? '#ffd36b' : '#8fc3ff'; c.beginPath(); c.arc(x, y, 6, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#000'; c.lineWidth = 1.5; c.stroke();
+      c.fillStyle = '#fff'; c.fillText(h.j || 'Hráč', x, y - 12);
     }
   }
   function kresliNavstevy(v) {
@@ -265,7 +287,7 @@ function kartaSveta(sv) {
   odhl.push(
     f.onValue(r('info'), (x) => { info = x.val() || {}; if (info.nazev) nadpis.textContent = info.nazev; kresliStav(); }, () => {}),
     f.onValue(r('stav'), (x) => { stav = x.val() || {}; kresliStav(); }, () => {}),
-    f.onValue(r('hraci'), (x) => { hraci = x.val() || {}; kresliStav(); }, () => {}),
+    f.onValue(r('hraci'), (x) => { hraci = x.val() || {}; kresliStav(); kresliMapu(); }, () => {}),
     f.onValue(r('zakazani'), (x) => { zakazani = x.val() || {}; kresliStav(); }, () => {}),
     f.onValue(f.ref(f.db, `navstevy/${kod}`), (x) => kresliNavstevy(x.val()), (e) => { navstevyEl.textContent = 'Návštěvy nejde načíst (' + e.message + ').'; }));
   kresliStav();

@@ -95,6 +95,12 @@ export function vytvorPostavy(mapa, svetInfo) {
     return 0;
   }
   const voda = (x, y, z) => get(Math.floor(x), Math.floor(y), Math.floor(z)) === VODA;
+  // nejvyšší blok vody ve sloupci (nebo null)
+  function hladinaVody(x, z) {
+    const xi = Math.floor(x), zi = Math.floor(z);
+    for (let y = NY - 1; y >= 0; y--) { const id = get(xi, y, zi); if (id === VODA) return y; if (id && id !== VODA && pevne(xi, y, zi)) return null; }
+    return null;
+  }
 
   function zrus() {
     for (const p of seznam) {
@@ -113,15 +119,24 @@ export function vytvorPostavy(mapa, svetInfo) {
       const kolik = Math.round(def.pocet * (svetInfo.nasobekPoctu || 1));   // ve větším světě víc zvířat
       for (let k = 0; k < kolik; k++) {
         let x = NX / 2, z = NZ / 2;
-        for (let pokus = 0; pokus < 40; pokus++) {
+        const voda = def.chovani === 'plave';
+        let hladina = null;
+        for (let pokus = 0; pokus < 80; pokus++) {
           const a = svetInfo.hash(di * 31 + k, pokus, seed + 555), b = svetInfo.hash(k * 17 + di, pokus, seed + 777);
           const tx = 4 + a * (NX - 8), tz = 4 + b * (NZ - 8);
+          if (voda) {                                         // žralok: sloupec, kde je aspoň 2 bloky vody
+            const h = hladinaVody(tx, tz);
+            if (h !== null && get(Math.floor(tx), h - 1, Math.floor(tz)) === VODA) { x = tx; z = tz; hladina = h; break; }
+            continue;
+          }
           const y = zem(tx, tz, NY - 1);
           if (y !== null && get(Math.floor(tx), y - 1, Math.floor(tz)) === svetInfo.TRAVA) { x = tx; z = tz; break; }   // jen na trávu
         }
+        if (voda && hladina === null) continue;              // ve světě není voda
         const g = def.zvire ? sestavZvire(def) : sestavPostavu(def);
+        if (voda) g.userData.nohy.forEach((n) => { n.visible = false; });
         mapa.add(g);
-        const y = zem(x, z, NY - 1) ?? NY - 2;
+        const y = voda ? hladina - 0.6 : zem(x, z, NY - 1) ?? NY - 2;
         g.position.set(x, y, z);
         seznam.push({ def, g, x, y, z, smer: svetInfo.hash(n, 3, seed) * Math.PI * 2, vy: 0, naZemi: true,
           cas: 0, dalsiOtocka: 1 + k, faze: 0, jde: true, bublina: null, bublinaCas: 0, dalsiRec: 2 + k * 3,
@@ -155,8 +170,23 @@ export function vytvorPostavy(mapa, svetInfo) {
       const d = p.def;
       p.cas += dt;
       let rychlost = d.rychlost;
+      const kHraci = hrac ? Math.hypot(hrac.x - p.x, hrac.z - p.z) : Infinity;
+      const dravec = d.chovani === 'utoci' || d.chovani === 'plave';
+      // dravec honí hráče (jen v Přežití uvnitř světa); žralok jen ve vodě
+      const honi = dravec && hrac?.ohrozeny && !(p.strach > 0) && kHraci < (d.chovani === 'plave' ? 10 : 8)
+        && (d.chovani !== 'plave' || hrac.veVode) && Math.abs(hrac.y - p.y) < 4;
+      if (honi && !p.honi) rekni(p, d.zvuk || 'Grrr!');
+      p.honi = honi;
       // --- kam jít ---
-      if (d.chovani === 'stoji') {
+      if (p.strach > 0 && hrac) {                             // dostal ránu → utíká
+        p.strach -= dt;
+        p.smer = Math.atan2(p.x - hrac.x, p.z - hrac.z);
+        rychlost = d.rychlost * 1.8; p.jde = true;
+      } else if (honi) {
+        p.smer = Math.atan2(hrac.x - p.x, hrac.z - p.z); p.jde = true;
+        rychlost = kHraci < 1.2 ? 0 : d.rychlost * 1.3;
+        if (kHraci < 1.6 && p.cas > (p.dalsiUtok || 0)) { p.dalsiUtok = p.cas + 1.6; svetInfo.priUtoku?.(d, p); }
+      } else if (d.chovani === 'stoji') {
         rychlost = 0;
         if (p.cas > p.dalsiOtocka) { p.smer += (Math.random() - 0.5) * 2; p.dalsiOtocka = p.cas + 2 + Math.random() * 3; }
       } else if (d.chovani === 'utika' && hrac && Math.hypot(hrac.x - p.x, hrac.z - p.z) < 5) {
@@ -184,6 +214,8 @@ export function vytvorPostavy(mapa, svetInfo) {
         const okraj = nx < 1 || nz < 1 || nx > NX - 1 || nz > NZ - 1;
         if (d.chovani === 'leta') {
           if (!okraj) { p.x = nx; p.z = nz; } else p.smer += Math.PI;
+        } else if (d.chovani === 'plave') {                   // žralok: jen tam, kde je voda
+          if (!okraj && voda(nx, p.y + 0.3, nz)) { p.x = nx; p.z = nz; } else p.smer += Math.PI / 2 + Math.random() * Math.PI;
         } else {
           const cil = okraj ? null : zem(nx, nz, p.y + 1.01);
           if (cil === null || cil - p.y > 1.01 || voda(nx, cil, nz) || voda(nx, cil - 1, nz) || svetInfo.ohrada?.(nx, p.y + 0.5, nz)) {
@@ -197,7 +229,11 @@ export function vytvorPostavy(mapa, svetInfo) {
 
       // --- výška ---
       const podnozi = zem(p.x, p.z, p.y + 0.5) ?? 0;
-      if (d.chovani === 'leta') {
+      if (d.chovani === 'plave') {                            // drží se pod hladinou, za hráčem se potopí
+        const h = hladinaVody(p.x, p.z);
+        const cilY = honi ? Math.max(podnozi, Math.min((h ?? p.y) - 0.6, hrac.y)) : (h ?? p.y) - 0.6;
+        p.y += (cilY - p.y) * Math.min(1, dt * 2);
+      } else if (d.chovani === 'leta') {
         const cilY = podnozi + 3 + Math.sin(p.cas * 1.3) * 0.6;
         p.y += (cilY - p.y) * Math.min(1, dt * 2);
       } else {
@@ -210,7 +246,7 @@ export function vytvorPostavy(mapa, svetInfo) {
       // --- vykreslení a animace ---
       p.g.position.set(p.x, p.y, p.z);
       p.g.rotation.y = p.smer;
-      const pohyb = krok > 0 || d.chovani === 'leta';
+      const pohyb = krok > 0 || d.chovani === 'leta' || d.chovani === 'plave';
       p.faze += pohyb ? dt * (4 + rychlost * 2) : 0;
       const kyv = pohyb ? Math.sin(p.faze) * 0.6 : 0;
       const { nohy, ruce, kridla } = p.g.userData;
@@ -234,7 +270,7 @@ export function vytvorPostavy(mapa, svetInfo) {
           p.produktZa = null;
           svetInfo.priProduktu?.(d, p);
         }
-        if (hrac && p.hlad > HLADOVE && p.cas > p.dalsiRec && Math.hypot(hrac.x - p.x, hrac.z - p.z) < 6) {
+        if (hrac && !dravec && p.hlad > HLADOVE && p.cas > p.dalsiRec && Math.hypot(hrac.x - p.x, hrac.z - p.z) < 6) {
           rekni(p, d.n + ': Mám hlad! Dej mi obilí.'); p.dalsiRec = p.cas + 25;
         }
       }
@@ -268,7 +304,17 @@ export function vytvorPostavy(mapa, svetInfo) {
     rekni(p, 'Mňam! ♥'); p.dalsiRec = p.cas + 6;
     return 'nakrmeno';
   }
-  const hladovych = () => seznam.filter((p) => p.def.zvire && p.hlad > HLADOVE).length;
+  // hráč udeřil do zvířete: uteče a chvíli dá pokoj
+  function uder(ray, maxVzdalenost) {
+    const p = zvireNaPaprsku(ray, maxVzdalenost);
+    if (!p) return null;
+    p.strach = p.def.chovani === 'utoci' || p.def.chovani === 'plave' ? 8 : 3;
+    p.honi = false;
+    p.x += ray.direction.x * 0.6; p.z += ray.direction.z * 0.6;
+    if (p.def.chovani !== 'plave' && p.def.chovani !== 'leta') { p.vy = 3; p.naZemi = false; }
+    return p.def;
+  }
+  const hladovych = () => seznam.filter((p) => p.def.zvire && !['utoci', 'plave'].includes(p.def.chovani) && p.hlad > HLADOVE).length;
 
-  return { rozmisti, aktualizuj, zrus, nakrm, zvireNaPaprsku, hladovych, get pocet() { return seznam.length; } };
+  return { rozmisti, aktualizuj, zrus, nakrm, zvireNaPaprsku, hladovych, uder, get pocet() { return seznam.length; }, get seznam() { return seznam; } };
 }

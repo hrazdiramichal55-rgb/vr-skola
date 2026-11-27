@@ -15,7 +15,7 @@ three.js 0.160 z jsdelivr přes importmap, bez build kroku. Publikováno přes G
 
 ## Kostkov (kostičkový svět pro děti, hlavní projekt)
 Soubory `js/sekce/kostkov*.js`:
-- `kostkov.js` – svět 128×128×32 (konstanty NX/NZ, PLOCHA škáluje rudy a zvířata), generování, vykreslování po kouscích, fyzika hráče, těžba/stavění, Přežití/Tvoření, den a noc, životy, hlad (🍞 0–10), rudy, pec, truhlárna, postel, statek (motyka → pole, semínka z trávy, obilí roste ve 4 fázích – u vody rychleji, chléb, jablka z listí, ploty, krmení zvířat obilím → vejce/mléko/vlna). Praskliny a úlomky při těžbě, předmět v ruce (PC vpravo dole, VR v pravém ovladači), ve VR se těží i dotykem ruky. Na PC chůze s myší (pointer lock, záložní ovládání táhnutím), ve VR páčky; stavebnice na stole i chůze uvnitř.
+- `kostkov.js` – svět 256×256×32 (VELIKOST_SVETA v kostkov-sit.js; PLOCHA škáluje rudy a zvířata; kousky se stavějí postupně kolem hráče – `stavejPostupne`, VR 64 bloků, PC 72, stůl celý / VR 96), generování, vykreslování po kouscích, fyzika hráče, těžba/stavění, Přežití/Tvoření, den a noc, životy, hlad (🍞 0–10), rudy, pec, truhlárna, postel, statek (motyka → pole, semínka z trávy, obilí roste ve 4 fázích – u vody rychleji, chléb, jablka z listí, ploty, krmení zvířat obilím → vejce/mléko/vlna). Praskliny a úlomky při těžbě, předmět v ruce (PC vpravo dole, VR v pravém ovladači), ve VR se těží i dotykem ruky. Na PC chůze s myší (pointer lock, záložní ovládání táhnutím), ve VR páčky; stavebnice na stole i chůze uvnitř.
 - `kostkov-dilna.js` – Dílna (HTML editor na PC): bloky (výskyt, nástroj, zvuk, svítí), kytky, stromy, postavičky, zvířata, moje postava, pravidla. Ukládá se do localStorage a do souboru .json.
 - `kostkov-postavy.js` – postavičky a zvířata (chůze, skákání, útěk, létání, řeč).
 - `kostkov-zvuky.js` – zvuky z Web Audio + české hlasy (speechSynthesis).
@@ -24,6 +24,8 @@ Soubory `js/sekce/kostkov*.js`:
 - `kostkov-obvody.js` – logické obvody (informatika): vypínač, tlačítko, drát, lampa, čidlo noci, hradla & ≥1 =1 NE (id 150–195, dlaždice 128–155, atlas má 16 řádků). Hradlo má směr podle pohledu při položení (výstup vpředu, vstupy po stranách, NE vzadu). Ukládá se jen stav vypínačů a směr hradel, zapnutí drátů/lamp/hradel si počítá každý klient 8× za s.
 - `kostkov-mikro.js` – Mikrokostka (displej 5×5, události, vstup/výstup do obvodů); vlastní interpret JSON z Blockly (generátory, žádný eval). Programy v localStorage (`programy`) a ve společném světě `svety/{kod}/programy/{x_y_z}`.
 - `kostkov-programy.js` – blokový editor (Blockly 12.3.1 z jsdelivr, čeština, renderer zelos) + ukázkové programy. Jen na PC (klávesa P na Mikrokostce, nebo hned po položení).
+- `kostkov-hlas.js` – hlas přes WebRTC (peer-to-peer, signalizace `svety/{kod}/signal/{komu}`), zvuk podle vzdálenosti (do 14 bloků), mluví se držením Q / páčky ve VR; učitel: `stav/hlas`, `stav/rozhlas`, `stav/ztlumeni/{uid}`. Rychlé zprávy `ZPRAVY` (klávesa T) – jen hotové věty, žádný volný text.
+- Divoká zvířata: chování `utoci` (medvěd) a `plave` (žralok) v kostkov-postavy.js; zraňují jen v Přežití uvnitř světa (1 srdce), ranou (levé tlačítko / spoušť) utečou.
 - `kostkov-konzole.html` (kořen repa) – konzole: superadmin přidává učitele, učitel zakládá a spravuje světy a vidí návštěvy (kdo, kdy, jak dlouho).
 - `firebase-pravidla.json` – pravidla Realtime Database; po změně je vložit ve Firebase → Realtime Database → Rules a Publish.
 
