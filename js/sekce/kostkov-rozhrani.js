@@ -17,6 +17,7 @@ const CSS = `
 .kr-ukol{font-size:15px;background:rgba(0,0,0,.55);padding:6px 14px;border-radius:8px;text-align:center;line-height:1.35}
 .kr-ukol.spatne{color:#ff9f80}.kr-ukol.dobre{color:#7dffb0}
 .kr-dole{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px}
+.kr-jidlo{margin-left:18px;font-size:17px;letter-spacing:0}
 .kr-srdce{font-size:22px;letter-spacing:1px;text-shadow:0 1px 3px #000;white-space:nowrap;min-height:26px}
 .kr-lista{display:flex;gap:4px;padding:5px;background:rgba(0,0,0,.45);border:2px solid rgba(0,0,0,.6);border-radius:6px}
 .kr-slot{width:52px;height:52px;position:relative;border:2px solid rgba(255,255,255,.22);border-radius:4px;background:rgba(40,46,60,.55);display:grid;place-items:center}
@@ -95,12 +96,14 @@ export function vytvorRozhrani(api) {
     const s = api.stav();
     zablesk.style.opacity = s.zablesk.toFixed(2);
     kriz.hidden = !!stanice;
-    const klic = JSON.stringify([s.lista, s.vybranySlot, s.lista.map((id) => (id == null ? 0 : api.pocet(id))), s.zivoty, s.maxZivotu, s.hodiny, s.text, s.textTrida, s.tvoreni]);
+    const klic = JSON.stringify([s.lista, s.vybranySlot, s.lista.map((id) => (id == null ? 0 : api.pocet(id))), s.zivoty, s.maxZivotu, s.jidlo, s.maxJidla, s.hodiny, s.text, s.textTrida, s.tvoreni]);
     if (klic === posledni) return;
     posledni = klic;
     s.lista.forEach((id, i) => { naplnSlot(sloty[i], id, s.tvoreni ? 0 : api.pocet(id)); sloty[i].classList.toggle('on', i === s.vybranySlot); });
-    srdce.innerHTML = s.maxZivotu ? Array.from({ length: s.maxZivotu }, (_, i) =>
-      `<span style="color:${i < s.zivoty ? '#ff4a5a' : 'rgba(255,255,255,.3)'}">♥</span>`).join('') : '';
+    srdce.innerHTML = (s.maxZivotu ? Array.from({ length: s.maxZivotu }, (_, i) =>
+      `<span style="color:${i < s.zivoty ? '#ff4a5a' : 'rgba(255,255,255,.3)'}">♥</span>`).join('') : '')
+      + (s.maxJidla ? '<span class="kr-jidlo" title="Jídlo – když dojde, máš hlad">' + Array.from({ length: s.maxJidla }, (_, i) =>
+        `<span style="opacity:${i < s.jidlo ? 1 : 0.25}">🍞</span>`).join('') + '</span>' : '');
     hodiny.textContent = s.hodiny;
     ukol.textContent = s.text;
     ukol.className = 'kr-ukol ' + (s.textTrida || '');

@@ -55,11 +55,14 @@ export const CHOVANI_ZVIRAT = {
   leta: 'Létá',
   stoji: 'Stojí na místě',
 };
+// co zvíře dá, když ho hráč nakrmí obilím (statek)
+export const PRODUKTY = { '': 'Nic', vejce: 'Vejce', mleko: 'Mléko', vlna: 'Vlnu' };
 export const PRAVIDLA = {
   gravitace: { n: 'Gravitace', min: 2, max: 40, krok: 1, vychozi: 20, popis: 'Země 20 · Měsíc 3 · Jupiter 40' },
   skok:      { n: 'Výška skoku', min: 3, max: 20, krok: 0.5, vychozi: 7, popis: 'Čím víc, tím výš skočíš' },
   rychlost:  { n: 'Rychlost chůze', min: 1, max: 10, krok: 0.2, vychozi: 2.6, popis: 'Bloků za sekundu' },
   tezba:     { n: 'Rychlost těžby', min: 0.25, max: 5, krok: 0.25, vychozi: 1, popis: '1 = normální · 5 = superrychlá' },
+  hlad:      { n: 'Hlad', min: 0, max: 3, krok: 0.5, vychozi: 1, popis: 'Jak rychle dostaneš hlad · 0 = bez hladu · 1 = normální' },
   srdce:     { n: 'Počet srdíček (životy)', min: 0, max: 20, krok: 1, vychozi: 10, popis: 'Jen v Přežití · ubírá je pád z výšky a voda · 0 = bez životů' },
   delkaDne:  { n: 'Délka dne a noci (minuty)', min: 0, max: 20, krok: 1, vychozi: 6, popis: 'Kolik minut trvá celý den i s nocí · 0 = pořád den' },
 };
@@ -78,6 +81,16 @@ export function prumernaBarva(px, nahradni = '#888888') {
 }
 
 // ---------- ukázkové návrhy, aby Dílna nebyla prázdná ----------
+// zvířata ze statku (do starších Dílen se doplní samy, viz kostkov.js)
+export const ZVIRATA_STATKU = [
+  { n: 'Slepička', hlava: '#f4f0e6', telo: '#f4f0e6', nohy: '#e8a030', velikost: 0.5, chovani: 'chodi', rychlost: 1, pocet: 4, hlas: 1.8, zvuk: 'Kokodák!', produkt: 'vejce',
+    oblicej: nakresli((x, y) => (y < 3 && x >= 6 && x <= 9) ? '#d83030' : ((x === 4 || x === 11) && y === 6) ? '#222222'
+      : (y >= 8 && y <= 10 && x >= 6 && x <= 9) ? '#f0a020' : (y >= 11 && y <= 13 && x >= 7 && x <= 8) ? '#d83030' : '#f4f0e6') },
+  { n: 'Kravička', hlava: '#f4f2ea', telo: '#f4f2ea', nohy: '#3a3a3a', velikost: 1.2, chovani: 'chodi', rychlost: 0.7, pocet: 2, hlas: 0.6, zvuk: 'Bůůů!', produkt: 'mleko',
+    oblicej: nakresli((x, y) => (y < 2 && (x < 3 || x > 12)) ? '#d8c8a0' : ((x === 4 || x === 11) && y === 6) ? '#222222'
+      : (y >= 9 && x >= 4 && x <= 11) ? (((x === 6 || x === 9) && y === 11) ? '#8a4a4a' : '#e8a6a6') : (x < 6 && y < 7) ? '#3a3a3a' : '#f4f2ea') },
+];
+
 export function vychoziDilna() {
   return {
     verze: 1,
@@ -112,7 +125,7 @@ export function vychoziDilna() {
           : ((x === 7 || x === 8) && y === 8) ? '#d9946a' : y >= 10 && x >= 2 && x <= 13 ? '#eeeeee' : '#f0c39a') },
     ],
     zvirata: [
-      { n: 'Ovečka', hlava: '#e8e6df', telo: '#f4f2ea', nohy: '#3a3a3a', velikost: 1, chovani: 'chodi', rychlost: 0.9, pocet: 4, hlas: 1.3, zvuk: 'Bééé!',
+      { n: 'Ovečka', hlava: '#e8e6df', telo: '#f4f2ea', nohy: '#3a3a3a', velikost: 1, chovani: 'chodi', rychlost: 0.9, pocet: 4, hlas: 1.3, zvuk: 'Bééé!', produkt: 'vlna',
         oblicej: nakresli((x, y) => (x < 3 || x > 12 || y < 3) ? '#f4f2ea' : ((x === 5 || x === 10) && y === 7) ? '#222222'
           : (y === 11 && x >= 6 && x <= 9) ? '#c48a8a' : '#e8d9c8') },
       { n: 'Prasátko', hlava: '#f2a6b4', telo: '#f2a6b4', nohy: '#d98896', velikost: 0.8, chovani: 'utika', rychlost: 1.6, pocet: 3, hlas: 0.7, zvuk: 'Chro chro!',
@@ -121,6 +134,7 @@ export function vychoziDilna() {
       { n: 'Netopýr z Macochy', hlava: '#5a4436', telo: '#4a362a', nohy: '#33241c', velikost: 0.5, chovani: 'leta', rychlost: 2.5, pocet: 3, hlas: 2, zvuk: 'Píp! Bydlím v jeskyni.',
         oblicej: nakresli((x, y) => (y < 3 && (x < 4 || x > 11)) ? '#33241c' : ((x === 5 || x === 10) && y === 7) ? '#ff5a3a'
           : (y === 11 && (x === 6 || x === 9)) ? '#ffffff' : '#5a4436') },
+      ...ZVIRATA_STATKU,
     ],
     hrac: { n: 'Já', hlava: '#f0c39a', telo: '#2f6fd6', ruce: '#f0c39a', nohy: '#333333', velikost: 1,
       oblicej: nakresli((x, y) => ((x === 5 || x === 10) && (y === 6 || y === 7)) ? '#222222'
@@ -164,11 +178,13 @@ export function opravDilnu(d) {
       n: text(p.n, 'Zvíře'), hlava: barva(p.hlava, '#c08850'), telo: barva(p.telo, '#c08850'), nohy: barva(p.nohy, '#6b4a2e'),
       velikost: cislo(p.velikost, 0.3, 2.5, 1), chovani: CHOVANI_ZVIRAT[p.chovani] ? p.chovani : 'chodi',
       rychlost: cislo(p.rychlost, 0.3, 5, 1.2), pocet: cislo(p.pocet, 0, 10, 3) | 0, hlas: cislo(p.hlas, 0.3, 2, 1), zvuk: typeof p.zvuk === 'string' ? p.zvuk.slice(0, 60) : '',
+      produkt: PRODUKTY[p.produkt] !== undefined ? p.produkt : '',
       oblicej: px(p.oblicej) })),
     hrac: (() => { const h = d.hrac && typeof d.hrac === 'object' ? d.hrac : v.hrac; return {
       n: text(h.n, 'Já', 24), hlava: barva(h.hlava, '#f0c39a'), telo: barva(h.telo, '#2f6fd6'), ruce: barva(h.ruce, '#f0c39a'),
       nohy: barva(h.nohy, '#333333'), velikost: cislo(h.velikost, 0.5, 1.5, 1), oblicej: px(h.oblicej) }; })(),
     pravidla: Object.fromEntries(Object.entries(PRAVIDLA).map(([k, p]) => [k, cislo(d.pravidla?.[k], p.min, p.max, p.vychozi)])),
+    statek: d.statek ? 1 : 0,
   };
 }
 
@@ -518,7 +534,7 @@ export function otevriDilnu({ dilna, zakladniBloky, priZavreni }) {
         oblicej: nakresli((x, y) => ((x === 5 || x === 10) && (y === 6 || y === 7)) ? '#222222' : (y === 11 && x >= 5 && x <= 10) ? '#b04040' : '#f0c39a') };
     } else if (tab === 'zvirata') {
       if (dilna.zvirata.length >= 12) { oznam('Víc než 12 zvířat se nevejde.'); return; }
-      nova = { n: 'Nové zvíře', hlava: '#c08850', telo: '#c08850', nohy: '#6b4a2e', velikost: 1, chovani: 'chodi', rychlost: 1.2, pocet: 3, hlas: 1, zvuk: '',
+      nova = { n: 'Nové zvíře', hlava: '#c08850', telo: '#c08850', nohy: '#6b4a2e', velikost: 1, chovani: 'chodi', rychlost: 1.2, pocet: 3, hlas: 1, zvuk: '', produkt: '',
         oblicej: nakresli((x, y) => ((x === 4 || x === 11) && y === 6) ? '#222222' : (y >= 10 && x >= 6 && x <= 9) ? '#8a5a30' : '#c08850') };
     } else {
       const id = noveId(tab);
@@ -685,6 +701,7 @@ export function otevriDilnu({ dilna, zakladniBloky, priZavreni }) {
       radek(pole('Hlava', barvaPole(p, 'hlava', z)), pole('Tělo', barvaPole(p, 'telo', z)), pole('Nohy (a křídla)', barvaPole(p, 'nohy', z))),
       radek(
         pole('Co dělá', vyber(p, 'chovani', Object.entries(CHOVANI_ZVIRAT), z)),
+        pole('Když ho nakrmíš obilím, dá', vyber(p, 'produkt', Object.entries(PRODUKTY), zmena)),
         pole('Velikost', posuvnik(p, 'velikost', 0.3, 2.5, 0.1, z, (v) => v.toFixed(1) + '×')),
       ),
       radek(

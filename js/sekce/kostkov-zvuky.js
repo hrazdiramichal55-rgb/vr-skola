@@ -97,6 +97,10 @@ export function krok(material) { if (pripraveno()) uder(material, 0.3); }
 export function skok() { if (pripraveno()) tonik(300, 560, 0.12, 0.12, 'sine'); }
 export function dopad() { if (pripraveno()) { tonik(110, 60, 0.12, 0.3, 'sine'); sumik('lowpass', 600, 0.7, 0.1, 0.25); } }
 export function sebrani() { if (pripraveno()) { tonik(880, 880, 0.07, 0.12, 'square'); tonik(1320, 1320, 0.1, 0.12, 'square', 0.06); } }
+export function jidlo() {                  // křupnutí při jídle a krmení
+  if (!pripraveno()) return;
+  for (let i = 0; i < 3; i++) sumik('bandpass', 1100 + i * 250, 1.5, 0.08, 0.3, i * 0.13);
+}
 export function vyroba() {
   if (!pripraveno()) return;
   [523, 659, 784, 1047].forEach((f, i) => tonik(f, f, 0.14, 0.1, 'square', i * 0.07));

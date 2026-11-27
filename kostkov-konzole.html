@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kostkov – konzole učitele</title>
+<!--
+  Konzole učitele pro Kostkov (hra spolu přes Firebase).
+  Superadmin (hrazdira@zsostrovum.cz) tu přidává a odebírá učitele.
+  Učitel tu zakládá společné světy, spravuje je (zámek stavění, svolání,
+  den/noc, vyhození a zablokování hráčů, zavření, smazání) a vidí,
+  kdo se kdy připojil a na jak dlouho.
+  Oprávnění hlídají pravidla databáze (firebase-pravidla.json).
+-->
+<style>
+:root{
+  --bg:#f4f1e8; --papir:#fffdf7; --fg:#22201a; --muted:#6b6455; --linka:#ddd4bf;
+  --akcent:#2f6fd6; --akcent-fg:#fff; --zlata:#b07a10; --ok:#1f7a4a; --pozor:#b8422e; --pole:#fff;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#10151f; --papir:#1b2233; --fg:#eef2f8; --muted:#9fb3cc; --linka:#33405a;
+  --akcent:#4a8af0; --akcent-fg:#fff; --zlata:#ffd36b; --ok:#5fd394; --pozor:#ff9f80; --pole:#0d1424; color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10151f; --papir:#1b2233; --fg:#eef2f8; --muted:#9fb3cc; --linka:#33405a;
+  --akcent:#4a8af0; --akcent-fg:#fff; --zlata:#ffd36b; --ok:#5fd394; --pozor:#ff9f80; --pole:#0d1424; color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif}
+main{max-width:1000px;margin:0 auto;padding:24px 16px 60px;display:flex;flex-direction:column;gap:20px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:26px}
+h1 small{display:block;font-size:14px;font-weight:500;color:var(--muted)}
+h2{margin:0 0 10px;font-size:19px}
+h3{margin:0;font-size:17px}
+.karta{background:var(--papir);border:1px solid var(--linka);border-radius:14px;padding:18px}
+.svet{display:flex;flex-direction:column;gap:12px}
+.svet + .svet{margin-top:14px;padding-top:14px;border-top:1px solid var(--linka)}
+.hlava{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between}
+.kod{font:800 22px ui-monospace,monospace;letter-spacing:4px;color:var(--ok)}
+.mala{font-size:13px;color:var(--muted)}
+.radek{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:600 14px system-ui,sans-serif;color:var(--fg);background:transparent;border:1.5px solid var(--linka);border-radius:9px;padding:7px 12px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--akcent)}
+button.hl{background:var(--akcent);border-color:var(--akcent);color:var(--akcent-fg)}
+button.zap{border-color:var(--zlata);color:var(--zlata)}
+button.nebezpecne{color:var(--pozor);border-color:var(--pozor)}
+button:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--zlata);outline-offset:2px}
+input,select{font:inherit;color:var(--fg);background:var(--pole);border:1.5px solid var(--linka);border-radius:9px;padding:7px 10px;min-width:0}
+.stitky{display:flex;flex-wrap:wrap;gap:6px}
+.stitek{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--linka);border-radius:999px;padding:3px 4px 3px 10px;font-size:14px}
+.stitek button{padding:2px 8px;font-size:12px}
+.stav{font-size:13px;padding:2px 8px;border-radius:999px;border:1px solid currentColor}
+.stav.zamceno{color:var(--zlata)} .stav.zavreno{color:var(--pozor)} .stav.online{color:var(--ok)}
+.tabulka{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--linka);white-space:nowrap}
+th{color:var(--muted);font-weight:600}
+details summary{cursor:pointer;font-weight:600}
+.chyba{color:var(--pozor)}
+.prazdne{color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Kostkov – konzole učitele<small>ZŠ a MŠ Ostrov u Macochy</small></h1>
+    <div class="radek" id="ucet"></div>
+  </header>
+  <div id="obsah"><div class="karta"><p>Načítám…</p></div></div>
+</main>
+<script type="module">
+import { nactiFirebase, zjistiRoli, spravaSveta, zalozSvetUcitele, klicEmailu, krestniJmeno, DOMENA, SUPERADMIN } from './js/sekce/kostkov-sit.js';
+import { nactiDilnu } from './js/sekce/kostkov-dilna.js';
+
+const $ = (s) => document.querySelector(s);
+const el = (tag, text, trida) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (trida) e.className = trida; return e; };
+const tl = (text, akce, trida) => { const b = el('button', text, trida); b.type = 'button'; b.onclick = akce; return b; };
+const cas = (t) => t ? new Date(t).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '–';
+const hodiny = (t) => t ? new Date(t).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' }) : '–';
+const delka = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
+
+let f, u = null, role = {}, jmeno = '';
+const posluchaci = [];
+const zrusPosluchace = () => { posluchaci.splice(0).forEach((x) => x()); };
+
+async function prihlasit() {
+  const provider = new f.GoogleAuthProvider();
+  provider.setCustomParameters({ hd: DOMENA, prompt: 'select_account' });
+  try { await f.signInWithPopup(f.auth, provider); }
+  catch (e) { if (e.code === 'auth/popup-blocked') await f.signInWithRedirect(f.auth, provider); else zobrazChybu('Přihlášení se nepovedlo (' + (e.code || e.message) + ').'); }
+}
+function zobrazChybu(t) { const o = $('#obsah'); o.innerHTML = ''; const k = el('div', '', 'karta'); k.append(el('p', t, 'chyba')); o.append(k); }
+
+async function start() {
+  f = await nactiFirebase();
+  await f.getRedirectResult(f.auth).catch(() => null);
+  f.onAuthStateChanged(f.auth, async (uz) => {
+    zrusPosluchace();
+    const ucet = $('#ucet'); ucet.innerHTML = '';
+    if (!uz) {
+      u = null;
+      const o = $('#obsah'); o.innerHTML = '';
+      const k = el('div', '', 'karta');
+      k.append(el('p', `Přihlas se školním účtem @${DOMENA}. Konzoli uvidí jen učitelé, které přidal správce.`), tl('Přihlásit se', prihlasit, 'hl'));
+      o.append(k); return;
+    }
+    if (!uz.email?.toLowerCase().endsWith('@' + DOMENA) || !uz.emailVerified) { await f.signOut(f.auth); zobrazChybu('Přihlas se školním účtem @' + DOMENA + '.'); return; }
+    u = uz; jmeno = krestniJmeno(uz); role = await zjistiRoli(uz);
+    ucet.append(el('span', uz.email + (role.superadmin ? ' · superadmin' : role.ucitel ? ' · učitel' : ''), 'mala'), tl('Odhlásit', () => f.signOut(f.auth)));
+    if (!role.ucitel) { zobrazChybu('Tvůj účet není mezi učiteli Kostkova. Požádej správce (' + SUPERADMIN + '), ať tě přidá.'); return; }
+    vykresli();
+  });
+}
+
+function vykresli() {
+  const o = $('#obsah'); o.innerHTML = '';
+  if (role.superadmin) o.append(kartaUcitelu());
+  o.append(kartaSvetu());
+}
+
+// ---------- superadmin: učitelé ----------
+function kartaUcitelu() {
+  const k = el('section', '', 'karta');
+  k.append(el('h2', 'Učitelé'), el('p', 'Učitel smí zakládat společné světy a je v nich správce. Ty jako superadmin spravuješ všechny světy.', 'mala'));
+  const seznam = el('div', '', 'stitky'); k.append(seznam);
+  const email = el('input'); email.type = 'email'; email.placeholder = 'jmeno@' + DOMENA; email.setAttribute('aria-label', 'E-mail učitele');
+  const jm = el('input'); jm.placeholder = 'Jméno (např. Jana N.)'; jm.setAttribute('aria-label', 'Jméno učitele');
+  const zprava = el('p', '', 'mala');
+  const pridat = tl('Přidat učitele', async () => {
+    const e = email.value.trim().toLowerCase();
+    if (!e.endsWith('@' + DOMENA)) { zprava.textContent = 'E-mail musí končit @' + DOMENA + '.'; return; }
+    try { await f.set(f.ref(f.db, 'ucitele/' + klicEmailu(e)), { jmeno: (jm.value.trim() || e.split('@')[0]).slice(0, 40), pridano: f.serverTimestamp() }); email.value = ''; jm.value = ''; zprava.textContent = 'Přidáno.'; }
+    catch (err) { zprava.textContent = 'Nepovedlo se (' + (err.code || err.message) + ').'; }
+  }, 'hl');
+  const r = el('div', '', 'radek'); r.append(email, jm, pridat); k.append(r, zprava);
+  posluchaci.push(f.onValue(f.ref(f.db, 'ucitele'), (s) => {
+    seznam.innerHTML = '';
+    const v = s.val() || {};
+    const klice = Object.keys(v);
+    if (!klice.length) seznam.append(el('span', 'Zatím žádní další učitelé.', 'prazdne'));
+    for (const kl of klice) {
+      const st = el('span', '', 'stitek');
+      st.append(el('span', `${v[kl].jmeno} · ${kl.replace(/,/g, '.')}`),
+        tl('Odebrat', async () => { if (confirm('Odebrat učitele ' + v[kl].jmeno + '? Jeho světy zůstanou.')) await f.remove(f.ref(f.db, 'ucitele/' + kl)); }));
+      seznam.append(st);
+    }
+  }, (e) => { seznam.textContent = 'Nejde načíst (' + e.message + ').'; }));
+  return k;
+}
+
+// ---------- světy ----------
+function kartaSvetu() {
+  const k = el('section', '', 'karta');
+  k.append(el('h2', role.superadmin ? 'Všechny společné světy' : 'Moje společné světy'));
+  const nazev = el('input'); nazev.placeholder = 'Název světa, např. 4. třída – statek'; nazev.setAttribute('aria-label', 'Název nového světa'); nazev.maxLength = 40;
+  const zprava = el('p', '', 'mala');
+  const zalozit = tl('Založit nový svět', async () => {
+    zalozit.disabled = true;
+    try {
+      const kod = await zalozSvetUcitele(u, jmeno, nazev.value.trim() || 'Svět – ' + jmeno, nactiDilnu());
+      zprava.textContent = 'Svět ' + kod + ' je založený. Žáci ho najdou ve hře pod tlačítkem „Hrát spolu“.'; nazev.value = '';
+    } catch (e) { zprava.textContent = 'Nepovedlo se (' + (e.code || e.message) + ').'; }
+    zalozit.disabled = false;
+  }, 'hl');
+  const r = el('div', '', 'radek'); r.append(nazev, zalozit);
+  k.append(r, el('p', 'Svět dostane návrhy z Dílny uložené v tomto prohlížeči. Velký svět 128 × 128 bloků.', 'mala'), zprava);
+  const seznam = el('div'); k.append(seznam);
+  const karty = new Map();
+  const cesta = role.superadmin ? 'ucitelskeSvety' : 'ucitelskeSvety/' + u.uid;
+  posluchaci.push(f.onValue(f.ref(f.db, cesta), (s) => {
+    const svety = [];
+    const v = s.val() || {};
+    if (role.superadmin) for (const [uid, sv] of Object.entries(v)) for (const [kod, i] of Object.entries(sv || {})) svety.push({ kod, ...i, uid });
+    else for (const [kod, i] of Object.entries(v)) svety.push({ kod, ...i, uid: u.uid });
+    svety.sort((a, b) => (b.vytvoreno || 0) - (a.vytvoreno || 0));
+    for (const [kod, x] of karty) if (!svety.some((s) => s.kod === kod)) { x.zrus(); x.el.remove(); karty.delete(kod); }
+    for (const sv of svety) if (!karty.has(sv.kod)) { const x = kartaSveta(sv); karty.set(sv.kod, x); }
+    seznam.innerHTML = '';
+    if (!svety.length) seznam.append(el('p', 'Zatím žádný svět. Založ první nahoře.', 'prazdne'));
+    for (const sv of svety) seznam.append(karty.get(sv.kod).el);
+  }, (e) => { seznam.textContent = 'Nejde načíst (' + e.message + ').'; }));
+  posluchaci.push(() => { for (const x of karty.values()) x.zrus(); });
+  return k;
+}
+
+function kartaSveta(sv) {
+  const { kod } = sv;
+  const s = spravaSveta(kod);
+  const box = el('article', '', 'svet');
+  const hlava = el('div', '', 'hlava');
+  const nadpis = el('h3', sv.nazev || 'Svět');
+  const vpravo = el('div', '', 'radek');
+  hlava.append(nadpis, vpravo);
+  const stavy = el('div', '', 'radek');
+  const ovladani = el('div', '', 'radek');
+  const hraciEl = el('div', '', 'stitky');
+  const zakazaniEl = el('div', '', 'stitky');
+  const navstevyEl = el('div');
+  box.append(hlava, stavy, ovladani, el('p', 'Hráči právě ve světě:', 'mala'), hraciEl, zakazaniEl, navstevyEl);
+  let stav = {}, hraci = {}, zakazani = {}, info = {};
+  const odhl = [];
+  const chyba = (e) => alert('Nepovedlo se (' + (e.code || e.message) + ').');
+  const akce = (fn) => () => fn().catch(chyba);
+
+  function kresliStav() {
+    vpravo.innerHTML = '';
+    vpravo.append(el('span', kod, 'kod'), el('span', 'založeno ' + cas(info.vytvoreno || sv.vytvoreno) + (role.superadmin ? ' · ' + (info.zakladatelJmeno || '') : ''), 'mala'));
+    stavy.innerHTML = '';
+    const pocet = Object.keys(hraci).length;
+    stavy.append(el('span', pocet ? pocet + (pocet === 1 ? ' hráč online' : pocet < 5 ? ' hráči online' : ' hráčů online') : 'nikdo nehraje', 'stav' + (pocet ? ' online' : '')));
+    if (stav.zamceno) stavy.append(el('span', 'stavění zamčené', 'stav zamceno'));
+    if (stav.uzavreno) stavy.append(el('span', 'svět zavřený', 'stav zavreno'));
+    ovladani.innerHTML = '';
+    const ja = hraci[u.uid];
+    const svolat = tl('Svolat žáky ke mně', akce(() => s.svolat(ja.x, ja.y, ja.z)));
+    if (!ja) { svolat.disabled = true; svolat.title = 'Nejdřív se do světa připoj ve hře.'; }
+    ovladani.append(
+      tl(stav.zamceno ? 'Odemknout stavění' : 'Zamknout stavění', akce(() => s.zamknout(!stav.zamceno)), stav.zamceno ? 'zap' : ''),
+      svolat, tl('Den', akce(() => s.den(false))), tl('Noc', akce(() => s.den(true))),
+      tl(stav.uzavreno ? 'Otevřít svět' : 'Zavřít svět', akce(() => s.zavrit(!stav.uzavreno)), stav.uzavreno ? 'zap' : ''),
+      tl('Smazat svět', akce(async () => { if (confirm('Opravdu smazat svět ' + kod + '? Stavby i záznamy o návštěvách zmizí a nejde to vrátit.')) await s.smazat(sv.uid); }), 'nebezpecne'));
+    hraciEl.innerHTML = '';
+    for (const [uid, h] of Object.entries(hraci)) {
+      const st = el('span', '', 'stitek');
+      st.append(el('span', h.j || 'Hráč'));
+      if (uid !== u.uid) st.append(tl('Vyhodit', akce(() => s.vyhodit(uid))), tl('Zablokovat', akce(() => s.zablokovat(uid, h.j))));
+      hraciEl.append(st);
+    }
+    zakazaniEl.innerHTML = '';
+    const zak = Object.entries(zakazani);
+    if (zak.length) {
+      zakazaniEl.append(el('span', 'Zablokovaní:', 'mala'));
+      for (const [uid, z] of zak) { const st = el('span', '', 'stitek'); st.append(el('span', z.j || 'Hráč'), tl('Povolit', akce(() => s.odblokovat(uid)))); zakazaniEl.append(st); }
+    }
+  }
+  function kresliNavstevy(v) {
+    navstevyEl.innerHTML = '';
+    const zaznamy = Object.values(v || {}).filter((z) => z.od).sort((a, b) => b.od - a.od);
+    const d = el('details');
+    d.append(el('summary', `Návštěvy (${zaznamy.length})`));
+    if (!zaznamy.length) { d.append(el('p', 'Zatím se nikdo nepřipojil.', 'prazdne')); navstevyEl.append(d); return; }
+    // součet za žáka
+    const souhrn = new Map();
+    for (const z of zaznamy) { const x = souhrn.get(z.uid) || { j: z.j, celkem: 0, kolikrat: 0, posledni: 0 }; x.celkem += (z.do || z.od) - z.od; x.kolikrat++; x.posledni = Math.max(x.posledni, z.od); souhrn.set(z.uid, x); }
+    const t1 = el('table'); t1.innerHTML = '<thead><tr><th>Žák</th><th>Připojení</th><th>Celkem</th><th>Naposledy</th></tr></thead>';
+    const b1 = el('tbody');
+    for (const x of [...souhrn.values()].sort((a, b) => b.celkem - a.celkem)) {
+      const tr = el('tr'); [x.j, x.kolikrat + '×', delka(x.celkem), cas(x.posledni)].forEach((t) => tr.append(el('td', t))); b1.append(tr);
+    }
+    t1.append(b1);
+    const t2 = el('table'); t2.innerHTML = '<thead><tr><th>Žák</th><th>Den</th><th>Od</th><th>Do</th><th>Jak dlouho</th></tr></thead>';
+    const b2 = el('tbody');
+    for (const z of zaznamy.slice(0, 300)) {
+      const online = hraci[z.uid] && Date.now() - (z.do || 0) < 90000;
+      const tr = el('tr');
+      [z.j, new Date(z.od).toLocaleDateString('cs-CZ'), hodiny(z.od), online ? 'hraje' : hodiny(z.do), delka((z.do || z.od) - z.od)].forEach((t) => tr.append(el('td', t)));
+      b2.append(tr);
+    }
+    t2.append(b2);
+    const w1 = el('div', '', 'tabulka'); w1.append(t1);
+    const w2 = el('div', '', 'tabulka'); w2.append(t2);
+    d.append(el('p', 'Souhrn za žáka', 'mala'), w1, el('p', 'Jednotlivá připojení (nejnovější nahoře)', 'mala'), w2);
+    navstevyEl.append(d);
+  }
+  const r = (c) => f.ref(f.db, `svety/${kod}/${c}`);
+  odhl.push(
+    f.onValue(r('info'), (x) => { info = x.val() || {}; if (info.nazev) nadpis.textContent = info.nazev; kresliStav(); }, () => {}),
+    f.onValue(r('stav'), (x) => { stav = x.val() || {}; kresliStav(); }, () => {}),
+    f.onValue(r('hraci'), (x) => { hraci = x.val() || {}; kresliStav(); }, () => {}),
+    f.onValue(r('zakazani'), (x) => { zakazani = x.val() || {}; kresliStav(); }, () => {}),
+    f.onValue(f.ref(f.db, `navstevy/${kod}`), (x) => kresliNavstevy(x.val()), (e) => { navstevyEl.textContent = 'Návštěvy nejde načíst (' + e.message + ').'; }));
+  kresliStav();
+  return { el: box, zrus: () => odhl.forEach((x) => x()) };
+}
+
+start().catch((e) => zobrazChybu('Konzole se nenačetla (' + e.message + ').'));
+</script>
+</body>
+</html>

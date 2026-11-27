@@ -81,6 +81,8 @@ export function sestavPostavu(def) {
 // Vytvoří správce postaviček.
 //  mapa      – skupina, do které se postavičky přidají (souřadnice v blocích)
 //  svetInfo  – { NX, NZ, NY, get(x,y,z), pevne(x,y,z), VODA, TRAVA, hash }
+const HLADOVE = 300;   // po kolika sekundách bez krmení má zvíře hlad
+
 export function vytvorPostavy(mapa, svetInfo) {
   const { NX, NZ, NY, get, pevne, VODA } = svetInfo;
   let seznam = [];
@@ -108,7 +110,8 @@ export function vytvorPostavy(mapa, svetInfo) {
     zrus();
     let n = 0;
     defs.forEach((def, di) => {
-      for (let k = 0; k < def.pocet; k++) {
+      const kolik = Math.round(def.pocet * (svetInfo.nasobekPoctu || 1));   // ve větším světě víc zvířat
+      for (let k = 0; k < kolik; k++) {
         let x = NX / 2, z = NZ / 2;
         for (let pokus = 0; pokus < 40; pokus++) {
           const a = svetInfo.hash(di * 31 + k, pokus, seed + 555), b = svetInfo.hash(k * 17 + di, pokus, seed + 777);
@@ -121,17 +124,22 @@ export function vytvorPostavy(mapa, svetInfo) {
         const y = zem(x, z, NY - 1) ?? NY - 2;
         g.position.set(x, y, z);
         seznam.push({ def, g, x, y, z, smer: svetInfo.hash(n, 3, seed) * Math.PI * 2, vy: 0, naZemi: true,
-          cas: 0, dalsiOtocka: 1 + k, faze: 0, jde: true, bublina: null, bublinaCas: 0, dalsiRec: 2 + k * 3 });
+          cas: 0, dalsiOtocka: 1 + k, faze: 0, jde: true, bublina: null, bublinaCas: 0, dalsiRec: 2 + k * 3,
+          hlad: svetInfo.hash(n, 9, seed) * 120, produktZa: null, textBubliny: '' });
         n++;
       }
     });
   }
 
-  function rekni(p) {
-    if (!p.def.rec) return;
-    svetInfo.priReci?.(p.def);
+  function rekni(p, text = p.def.rec) {
+    if (!text) return;
+    if (text === p.def.rec) svetInfo.priReci?.(p.def);
+    if (p.bublina && p.textBubliny !== text) {             // jiný text = nová bublina
+      p.g.remove(p.bublina); p.bublina.material.map.dispose(); p.bublina.material.dispose(); p.bublina = null;
+    }
     if (!p.bublina) {
-      p.bublina = stitek(p.def.rec, { sirka: 0.9, pismo: 36 });
+      p.textBubliny = text;
+      p.bublina = stitek(text, { sirka: 0.9, pismo: 36 });
       p.bublina.material.depthTest = false;
       p.bublina.renderOrder = 5;
       p.g.add(p.bublina);
@@ -154,6 +162,10 @@ export function vytvorPostavy(mapa, svetInfo) {
       } else if (d.chovani === 'utika' && hrac && Math.hypot(hrac.x - p.x, hrac.z - p.z) < 5) {
         p.smer = Math.atan2(p.x - hrac.x, p.z - hrac.z) + Math.sin(p.cas * 3) * 0.3;   // pryč od hráče
         rychlost = d.rychlost * 1.6; p.jde = true;
+      } else if (d.zvire && hrac?.lakadlo && d.chovani !== 'leta' && Math.hypot(hrac.x - p.x, hrac.z - p.z) < 7) {
+        const dx = hrac.x - p.x, dz = hrac.z - p.z;       // hráč drží obilí → zvíře jde za ním
+        p.smer = Math.atan2(dx, dz); p.jde = true;
+        if (Math.hypot(dx, dz) < 1.6) rychlost = 0;
       } else if (d.chovani === 'nasleduje' && hrac) {
         const dx = hrac.x - p.x, dz = hrac.z - p.z, dist = Math.hypot(dx, dz);
         p.smer = Math.atan2(dx, dz);
@@ -163,7 +175,7 @@ export function vytvorPostavy(mapa, svetInfo) {
         p.smer += (Math.random() - 0.5) * 2.5;
         p.dalsiOtocka = p.cas + 1.5 + Math.random() * 3;
       }
-      if (!p.jde && d.chovani !== 'nasleduje') rychlost = 0;
+      if (!p.jde && d.chovani !== 'nasleduje' && !(d.zvire && hrac?.lakadlo)) rychlost = 0;
 
       // --- pohyb po zemi ---
       const krok = rychlost * dt;
@@ -174,7 +186,7 @@ export function vytvorPostavy(mapa, svetInfo) {
           if (!okraj) { p.x = nx; p.z = nz; } else p.smer += Math.PI;
         } else {
           const cil = okraj ? null : zem(nx, nz, p.y + 1.01);
-          if (cil === null || cil - p.y > 1.01 || voda(nx, cil, nz) || voda(nx, cil - 1, nz)) {
+          if (cil === null || cil - p.y > 1.01 || voda(nx, cil, nz) || voda(nx, cil - 1, nz) || svetInfo.ohrada?.(nx, p.y + 0.5, nz)) {
             p.smer += Math.PI / 2 + Math.random() * Math.PI;      // zeď, voda nebo okraj → otočit se
           } else {
             p.x = nx; p.z = nz;
@@ -215,6 +227,17 @@ export function vytvorPostavy(mapa, svetInfo) {
         const dist = Math.hypot(hrac.x - p.x, hrac.z - p.z, (hrac.y - p.y) * 0.5);
         if (dist < 3.5 && p.cas > p.dalsiRec) { rekni(p); p.dalsiRec = p.cas + 9; }
       }
+      // --- statek: hlad a co zvíře dá po nakrmení ---
+      if (d.zvire) {
+        p.hlad += dt;
+        if (p.produktZa !== null && p.cas > p.produktZa) {
+          p.produktZa = null;
+          svetInfo.priProduktu?.(d, p);
+        }
+        if (hrac && p.hlad > HLADOVE && p.cas > p.dalsiRec && Math.hypot(hrac.x - p.x, hrac.z - p.z) < 6) {
+          rekni(p, d.n + ': Mám hlad! Dej mi obilí.'); p.dalsiRec = p.cas + 25;
+        }
+      }
       if (p.bublina && p.bublinaCas > 0) {
         p.bublinaCas -= dt;
         if (p.bublinaCas <= 0) p.bublina.visible = false;
@@ -222,5 +245,30 @@ export function vytvorPostavy(mapa, svetInfo) {
     }
   }
 
-  return { rozmisti, aktualizuj, zrus, get pocet() { return seznam.length; } };
+  // na které zvíře míří paprsek (paprsek ve světových souřadnicích)
+  const krabice = new THREE.Box3(), bod = new THREE.Vector3();
+  function zvireNaPaprsku(ray, maxVzdalenost = Infinity) {
+    let nej = null, nejD = maxVzdalenost;
+    for (const p of seznam) {
+      if (!p.def.zvire) continue;
+      krabice.setFromObject(p.g);
+      if (!ray.intersectBox(krabice, bod)) continue;
+      const vzd = bod.distanceTo(ray.origin);
+      if (vzd < nejD) { nejD = vzd; nej = p; }
+    }
+    return nej;
+  }
+  // nakrmení: vrací 'nakrmeno', 'syte' nebo null (nemíří na zvíře)
+  function nakrm(ray, maxVzdalenost) {
+    const p = zvireNaPaprsku(ray, maxVzdalenost);
+    if (!p) return null;
+    if (p.hlad < 60) { rekni(p, 'Už jsem najedená, díky!'); p.dalsiRec = p.cas + 4; return 'syte'; }
+    p.hlad = 0;
+    if (p.def.produkt) p.produktZa = p.cas + 12 + Math.random() * 10;
+    rekni(p, 'Mňam! ♥'); p.dalsiRec = p.cas + 6;
+    return 'nakrmeno';
+  }
+  const hladovych = () => seznam.filter((p) => p.def.zvire && p.hlad > HLADOVE).length;
+
+  return { rozmisti, aktualizuj, zrus, nakrm, zvireNaPaprsku, hladovych, get pocet() { return seznam.length; } };
 }
