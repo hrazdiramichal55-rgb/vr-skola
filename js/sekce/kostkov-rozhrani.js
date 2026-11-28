@@ -159,6 +159,7 @@ export function vytvorRozhrani(api) {
       pridat('🔊 ' + s.zvukText + ' (klikni pro změnu)', () => { api.akce.zvuk(); posledni = ''; vykresliOkno(); });
       pridat(s.tvoreni ? '🧱 Hra: Tvoření (přepnout na Přežití)' : '🔥 Hra: Přežití (přepnout na Tvoření)', () => { api.akce.prepniHru(); vykresliOkno(); });
       pridat('🗺 Mapa světa (K)', () => { zavri(); api.akce.mapa(); });
+      if (!s.tvoreni) pridat('📋 Úkoly kmene (U) – rozdělte si je v týmu', () => { zavri(); api.akce.ukoly(); });
       if (!s.tvoreni) pridat('📖 Kniha vědomostí (B)', () => { zavri(); api.akce.kniha(); });
       pridat('🎒 Batoh a výroba (E)', () => { otevri('batoh'); });
       pridat('👥 Hrát spolu', () => { zavri(); api.akce.hratSpolu(); });
@@ -172,7 +173,7 @@ export function vytvorRozhrani(api) {
         jisteNovy = false; zavri(); api.akce.novySvet();
       });
       const ovl = document.createElement('div'); ovl.className = 'kr-tip';
-      ovl.textContent = 'Ovládání: WASD chůze · myš rozhlížení · mezerník skok · Shift běh · levé tlačítko těžit / udeřit · pravé položit, použít, sníst, dát spoluhráči · 1–6 a kolečko místa v ruce · E batoh · B kniha vědomostí a kronika · K mapa · G sáně, vůz, loďka · F létání · Q mluvit · T zprávy · V vidím se · N čas · M zvuk · H hudba · Esc nastavení';
+      ovl.textContent = 'Ovládání: WASD chůze · myš rozhlížení · mezerník skok · Shift běh · levé tlačítko těžit / udeřit · pravé položit, použít, sníst, dát spoluhráči · 1–6 a kolečko místa v ruce · E batoh · U úkoly kmene · B kniha vědomostí a kronika · K mapa · G sáně, vůz, loďka · F létání · Q mluvit · T zprávy · V vidím se · N čas · M zvuk · H hudba · Esc nastavení';
       n.append(ovl);
       panel.append(n);
       okno.append(panel);

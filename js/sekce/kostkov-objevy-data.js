@@ -96,6 +96,16 @@ export const OBJEVY = {
       {o: "Poločas rozpadu ¹⁴C je asi 5 730 let. Kolik ¹⁴C zbude ve vzorku po 11 460 letech?", a: ["Čtvrtina", "Polovina", "Nic"], s: 0, v: "Uplynuly dva poločasy: ½ · ½ = ¼ původního množství."},
     ],
   },
+  byliny: {
+    n: 'Léčivé byliny', vek: 0, predmet: 'prirodopis',
+    text: 'Lidé odedávna léčili rostlinami. Heřmánek tlumí záněty a pomáhá při nachlazení, máta uklidňuje žaludek, jitrocel se přikládal na rány – zastavuje krvácení a hojí. Účinné látky z rostlin dnes najdeš i v lécích z lékárny. Pozor: některé rostliny jsou jedovaté!',
+    odemyka: 'léčení: heřmánek (nachlazení), máta (otrava), jitrocel (rány, +2 srdíčka); s hrnkem čaje léčí nejlépe',
+    otazky: [
+      {o: "Proč se nemoc z nečisté vody (průjem) léčí hlavně pitím čisté vody?", a: ["Tělo při průjmu ztrácí vodu a minerály a hrozí dehydratace", "Voda zabije bakterie v krvi", "Pitím se nemoc přenese jinam"], s: 0, v: "Největší nebezpečí průjmu je ztráta vody a solí – tělo je musí doplňovat."},
+      {o: "Kyselina acetylsalicylová (aspirin) se původně odvodila z látky z kůry vrby. Co to dokazuje?", a: ["Mnoho léků má původ v rostlinách", "Vrba je jedovatá", "Kůra stromů hojí zlomeniny"], s: 0, v: "Salicin z vrbové kůry tlumí bolest a horečku – z něj chemici odvodili aspirin."},
+      {o: "Proč antibiotika nepomáhají proti nachlazení (rýmě)?", a: ["Nachlazení způsobují viry, antibiotika účinkují jen na bakterie", "Protože jsou z bylin", "Protože jsou moc slabá"], s: 0, v: "Antibiotika ničí bakterie. Na viry nepůsobí – proti nim máme očkování a vlastní imunitu."},
+    ],
+  },
   pristresek: {
     n: 'Přístřešek', vek: 0, predmet: 'fyzika',
     text: 'Stěny zastaví vítr a střecha drží teplo uvnitř. Teplý vzduch stoupá vzhůru, proto pod střechou s ohněm zůstane teplo. Lidé doby ledové bydleli v jeskyních nebo v chýších z kostí mamutů a kožešin. V jeskyni je celý rok podobná teplota, asi 8 °C. Záleží i na materiálu: dřevo vede teplo špatně, a proto dřevěný dům hřeje víc než kamenný.',
@@ -134,6 +144,16 @@ export const OBJEVY = {
       {o: "Proč skot dokáže strávit trávu, kterou člověk nestráví?", a: ["Má složený žaludek, v bachoru mikroorganismy rozkládají celulózu", "Má silnější zuby", "Tráva v něm zkysne"], s: 0, v: "Přežvýkavci mají v bachoru bakterie a nálevníky, kteří rozkládají celulózu na živiny."},
       {o: "Z 1 kg krmiva přibude skotu asi 0,15 kg masa. Kolik krmiva je potřeba na 30 kg masa?", a: ["200 kg", "45 kg", "4,5 kg"], s: 0, v: "30 : 0,15 = 200 kg. V každém článku potravního řetězce se většina energie ztratí."},
       {o: "Která hospodářská zvířata byla po psovi domestikována nejdřív?", a: ["Ovce a kozy", "Koně", "Kočky"], s: 0, v: "Ovce a kozy asi před 11 000 lety na Blízkém východě, skot o něco později, kůň až asi před 6 000 lety."},
+    ],
+  },
+  vcely: {
+    n: 'Včely a med', vek: 1, predmet: 'prirodopis',
+    text: 'Med sbírali lidé už v pravěku z divokých úlů – ukazují to i skalní malby. Včely z nektaru květů vyrábějí med a z vosku stavějí plástve. Kouř je uklidní: myslí si, že hoří, a nasají se medu do zásoby. Včely opylují květy, a proto jsou pro zemědělství nesmírně důležité. Med se díky malému množství vody a vysokému obsahu cukru nekazí.',
+    odemyka: 'včelí úl (postav ho ke květům), svíčky z vosku; med z divokých úlů s pochodní v ruce',
+    otazky: [
+      {o: "Proč se med nekazí ani po letech?", a: ["Má málo vody a hodně cukru – bakterie v něm nepřežijí", "Je jedovatý", "Včely ho zmrazí"], s: 0, v: "Vysoká koncentrace cukru odebírá bakteriím vodu (osmóza). V egyptských hrobkách se našel jedlý med starý tisíce let."},
+      {o: "Včely stavějí plástve ze šestiúhelníků. Proč právě z nich?", a: ["Šestiúhelníky pokryjí plochu bez mezer s nejmenší spotřebou vosku", "Protože mají šest nohou", "Je to náhoda"], s: 0, v: "Pravidelné šestiúhelníky vyplní rovinu beze zbytku a mají nejkratší obvod na danou plochu – spotřebují nejméně vosku."},
+      {o: "Včela navštíví asi 1 000 květů, aby nasbírala nektar na 0,1 g medu. Kolik květů je potřeba na 50 g medu?", a: ["500 000", "50 000", "5 000"], s: 0, v: "50 g : 0,1 g = 500 dávek; 500 · 1 000 = 500 000 květů."},
     ],
   },
   kolo: {

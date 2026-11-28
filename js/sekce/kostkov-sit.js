@@ -55,7 +55,8 @@ export function zebricek(tymy) {
     const objevy = Object.keys(t.objevy || {}).filter((x) => OBJEVY[x]);
     const vek = vekObjevu(new Set(objevy));
     const ukolu = Object.keys(t.objevy || {}).filter((x) => x.startsWith('ukol_')).length;
-    return { id, n: t.n, barva: t.barva, clenu: Object.keys(t.clenove || {}).length, jmena: Object.values(t.clenove || {}), objevu: objevy.length, vek, vekN: VEKY[vek].n, dny: t.dny || 0, ukolu, body: body[id] || 0 };
+    const uroven = Object.keys(t.objevy || {}).filter((x) => x.startsWith('uh_')).length;   // splněné úkoly kmene
+    return { id, n: t.n, barva: t.barva, clenu: Object.keys(t.clenove || {}).length, jmena: Object.values(t.clenove || {}), objevu: objevy.length, vek, vekN: VEKY[vek].n, dny: t.dny || 0, ukolu, uroven, body: body[id] || 0 };
   }).sort((a, b) => b.vek - a.vek || b.dny - a.dny || b.objevu - a.objevu || a.n.localeCompare(b.n));
 }                         // svět má VELIKOST × VELIKOST bloků (hra i konzole)
 export const SUPERADMIN = 'hrazdira@zsostrovum.cz';       // stejný e-mail je napsaný v pravidlech databáze
@@ -482,7 +483,7 @@ export function vytvorSit(api) {
     zeb.forEach((t, i) => {
       const r = el('div');
       const jm = el('span'); jm.innerHTML = '';
-      const tecka = el('b', '● '); tecka.style.color = t.barva; jm.append(tecka, (i + 1) + '. ' + t.n + ' – ' + t.vekN + ' (' + t.objevu + ' objevů, ' + t.dny + ' dní, ' + t.body + ' bodů) · ' + t.clenu + '/' + VELIKOST_TYMU + (t.jmena.length ? ': ' + t.jmena.join(', ') : ''));
+      const tecka = el('b', '● '); tecka.style.color = t.barva; jm.append(tecka, (i + 1) + '. ' + t.n + ' – úroveň ' + t.uroven + ', ' + t.vekN + ' (' + t.objevu + ' objevů, ' + t.dny + ' dní, ' + t.body + ' bodů) · ' + t.clenu + '/' + VELIKOST_TYMU + (t.jmena.length ? ': ' + t.jmena.join(', ') : ''));
       r.append(jm);
       if (!svet.spravce && t.id !== mujTym) r.append(tl(t.clenu >= VELIKOST_TYMU ? 'Plno' : 'Přidat se', () => pridejSeKTymu(t.id), 'mala'));
       if (t.clenu >= VELIKOST_TYMU && t.id !== mujTym) r.lastChild.disabled = true;
@@ -559,7 +560,7 @@ export function vytvorSit(api) {
     r5.append(tl(st.bezPozaru ? 'Povolit požáry' : 'Zakázat požáry', proved(() => s.pozar(!!st.bezPozaru), st.bezPozaru ? 'Oheň se zase šíří.' : 'Oheň se teď nešíří.'), st.bezPozaru ? 'zap' : ''));
     if (st.tymy) r5.append(tl('Nové kolo (smazat objevy týmů)', proved(async () => { if (confirm('Smazat všechny objevy týmů a začít soutěž znovu?')) await s.noveKolo(); }, 'Nové kolo začíná.')));
     const r6 = el('div', '', 'ks-radek');
-    for (const [typ, text] of [[null, 'Počasí: samo'], ['jasno', 'Jasno'], ['snezi', 'Sněžení'], ['vanice', 'Vánice']])
+    for (const [typ, text] of [[null, 'Počasí: samo'], ['jasno', 'Jasno'], ['snezi', 'Sněžení / déšť'], ['vanice', 'Vánice / bouřka']])
       r6.append(tl(text, proved(() => s.pocasi(typ), typ === 'vanice' ? 'Vánice! Žáci se musí schovat.' : 'Počasí nastaveno.'), (st.pocasi || null) === typ ? 'zap' : ''));
     const r7 = el('div', '', 'ks-radek');
     for (const [o, text] of [[null, 'Období: samo'], ['jaro', 'Jaro'], ['leto', 'Léto'], ['podzim', 'Podzim'], ['zima', 'Zima']])
@@ -679,6 +680,9 @@ export function vytvorSit(api) {
     pocasiUcitele: () => (['jasno', 'snezi', 'vanice'].includes(svet?.stav?.pocasi) ? svet.stav.pocasi : null),
     mojeUid: () => uzivatel?.uid || null,
     mojeJmeno: () => jmeno,
+    vsechnyTymy: () => tymy,
+    // zápis do objevů týmu (úkoly kmene: kdo si co vzal); null = smazat
+    zapisTymu: (k, v) => { if (svet && fb && mujTym) fb.set(fb.ref(fb.db, `svety/${svet.kod}/tymy/${mujTym}/objevy/${k}`), v).catch(() => {}); },
     ukolUcitele: () => (svet?.stav?.ukol?.id ? svet.stav.ukol : null),
     soutez: () => (svet?.stav?.soutez?.id ? svet.stav.soutez : null),
     obdobiUcitele: () => (['jaro', 'leto', 'podzim', 'zima'].includes(svet?.stav?.obdobi) ? svet.stav.obdobi : null),

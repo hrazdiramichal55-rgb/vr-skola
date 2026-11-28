@@ -256,11 +256,11 @@ function kartaSveta(sv) {
   function kresliTymy() {
     tymyEl.innerHTML = '';
     if (!stav.tymy) return;
-    const t = el('table'); t.innerHTML = '<thead><tr><th>Pořadí</th><th>Tým</th><th>Věk</th><th>Přežito dní</th><th>Objevů</th><th>Úkolů</th><th>Body</th><th>Členové</th></tr></thead>';
+    const t = el('table'); t.innerHTML = '<thead><tr><th>Pořadí</th><th>Tým</th><th>Věk</th><th>Přežito dní</th><th>Objevů</th><th>Úroveň</th><th>Úkolů učitele</th><th>Body</th><th>Členové</th></tr></thead>';
     const b = el('tbody');
     zebricek(tymy).forEach((x, i) => {
       const tr = el('tr');
-      [String(i + 1) + '.', '● ' + x.n, x.vekN, String(x.dny), String(x.objevu), String(x.ukolu), String(x.body), x.clenu + '/' + VELIKOST_TYMU + (x.jmena.length ? ' – ' + x.jmena.join(', ') : '')].forEach((v, j) => { const td = el('td', v); if (j === 1) td.style.color = x.barva; tr.append(td); });
+      [String(i + 1) + '.', '● ' + x.n, x.vekN, String(x.dny), String(x.objevu), String(x.uroven), String(x.ukolu), String(x.body), x.clenu + '/' + VELIKOST_TYMU + (x.jmena.length ? ' – ' + x.jmena.join(', ') : '')].forEach((v, j) => { const td = el('td', v); if (j === 1) td.style.color = x.barva; tr.append(td); });
       b.append(tr);
     });
     t.append(b);

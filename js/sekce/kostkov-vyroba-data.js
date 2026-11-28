@@ -8,7 +8,7 @@
 //   • postup – u ohně, pece, špalku a pily seřadí kroky ve správném pořadí.
 //   • otazka – při úplně první výrobě otázka ze školy (fyzika, matematika,
 //     chemie, přírodopis). Špatně = vysvětlení a zkusí znovu.
-//  Kdo věc složí 3×, umí ji a dál ji vyrábí rychle (chvíli to trvá).
+//  Kdo věc jednou složí (a odpoví na otázku), umí ji a dál ji vyrábí rychle (chvíli to trvá).
 //  Recepty bez záznamu se skládají automaticky po jednom dílu na surovinu.
 //
 //  Funkce dostane id bloků a věcí z kostkov.js (I.KLACKY, I.PAZOUREK…).
@@ -65,6 +65,11 @@ export function sestavy(I) {
       otazka: {p: "matematika", o: "Truhla má vnitřní rozměry 80 cm × 50 cm × 40 cm. Kolik litrů pojme?", a: ["160 l", "170 l", "16 l"], s: 0, v: "V = 80 · 50 · 40 = 160 000 cm³ = 160 dm³ = 160 l."} },
     'Komín ×2': { tvar: ['K.K', 'K.K', 'KHK'], dily: { K: ['kamenné stěny průduchu', I.KAMEN, 'Komín musí vydržet žár – z kamene.'], H: ['mazanice (spojení)', I.HLINA, 'Kameny se spojí hlínou.'] },
       otazka: { p: 'chemie', o: 'Proč je kouř v uzavřené místnosti nebezpečný, i když ho skoro nevidíš?', a: ['Obsahuje oxid uhelnatý (CO), který brání krvi přenášet kyslík', 'Je v něm moc kyslíku', 'Kouř je jen vodní pára'], s: 0, v: 'Při hoření s málo vzduchem vzniká jedovatý oxid uhelnatý. Váže se na hemoglobin v krvi místo kyslíku. Proto musí kouř odcházet komínem.' } },
+    'Heřmánkový čaj': { postup: ['Do hrnce s čistou vodou dej květy heřmánku', 'Postav hrnec k ohni a nech vodu projít varem', 'Nech čaj chvíli louhovat a vychladnout'],
+      otazka: { p: 'prirodopis', o: 'Proč se léčivé byliny sbírají v době květu a suší ve stínu?', a: ['V květu mají nejvíc účinných látek a slunce by je rozložilo', 'Ve stínu rychleji rostou', 'Aby voněly po kouři'], s: 0, v: 'Účinné látky (silice, flavonoidy) jsou nejvíc v květech; teplo a UV záření je rozkládá.' } },
+    'Mátový čaj': { postup: ['Do hrnce s čistou vodou dej lístky máty', 'Vodu přiveď k varu', 'Nech čaj louhovat a vychladnout'] },
+    'Včelí úl': { tvar: ['PPP', 'PVP', 'PPP'], dily: { P: ['stěny úlu', I.PRKNA, 'Úl se staví z prken.'], V: ['voskové plástve', I.VOSK, 'Včely se usadí tam, kde ucítí vosk – plástve z vosku.'] },
+      otazka: { p: 'prirodopis', o: 'Proč jsou včely důležité pro zemědělce, i když med nepotřebují?', a: ['Opylují květy – bez opylení by mnoho plodin neneslo plody', 'Hubí škůdce', 'Kypří půdu'], s: 0, v: 'Včely přenášejí pyl z květu na květ. Asi třetina naší potravy závisí na opylování hmyzem.' } },
     'Truhla': { tvar: ['PPP', 'P.P', 'PPP'], dily: { P: ['stěny truhly', I.PRKNA, 'Truhla se sbije z prken.'] } },
     'Sklad kmene': { tvar: ['KKK', 'P.P', 'PPP'], dily: { K: ['stříška', I.KOZESINA, 'Zásoby nesmí zmoknout – přikryj je kůží.'], P: ['stěny', I.PRKNA, 'Stěny skladu jsou z prken.'] } },
     'Postel': { tvar: ['PPPP', 'T..T'], dily: { P: ['lůžko', I.PRKNA, 'Lůžko je z prken.'], T: ['nohy', I.KLACKY, 'Nohy postele jsou z klacků.'] } },
