@@ -36,11 +36,26 @@ export const VYCHOZI_TYMY = [
 ];
 export const VELIKOST_TYMU = 5;
 // žebříček týmů: [{ id, n, barva, clenu, objevu, vek, vekN }] seřazený od nejlepšího
+// body ze soutěže: vědomostní souboj (nejrychlejší správný tým 3, další 1) a splněné úkoly učitele (2)
+function bodyTymu(tymy) {
+  const body = {}, souboje = {};
+  for (const [id, t] of Object.entries(tymy || {})) {
+    body[id] = 0;
+    for (const [k, v] of Object.entries(t.objevy || {})) {
+      if (k.startsWith('ukol_')) body[id] += 2;
+      if (k.startsWith('soutez_')) (souboje[k] = souboje[k] || []).push([id, v?.kdy || 0]);
+    }
+  }
+  for (const odpovedi of Object.values(souboje)) odpovedi.sort((a, b) => a[1] - b[1]).forEach(([id], i) => { body[id] += i === 0 ? 3 : 1; });
+  return body;
+}
 export function zebricek(tymy) {
+  const body = bodyTymu(tymy);
   return Object.entries(tymy || {}).map(([id, t]) => {
     const objevy = Object.keys(t.objevy || {}).filter((x) => OBJEVY[x]);
     const vek = vekObjevu(new Set(objevy));
-    return { id, n: t.n, barva: t.barva, clenu: Object.keys(t.clenove || {}).length, jmena: Object.values(t.clenove || {}), objevu: objevy.length, vek, vekN: VEKY[vek].n, dny: t.dny || 0 };
+    const ukolu = Object.keys(t.objevy || {}).filter((x) => x.startsWith('ukol_')).length;
+    return { id, n: t.n, barva: t.barva, clenu: Object.keys(t.clenove || {}).length, jmena: Object.values(t.clenove || {}), objevu: objevy.length, vek, vekN: VEKY[vek].n, dny: t.dny || 0, ukolu, body: body[id] || 0 };
   }).sort((a, b) => b.vek - a.vek || b.dny - a.dny || b.objevu - a.objevu || a.n.localeCompare(b.n));
 }                         // svět má VELIKOST × VELIKOST bloků (hra i konzole)
 export const SUPERADMIN = 'hrazdira@zsostrovum.cz';       // stejný e-mail je napsaný v pravidlech databáze
@@ -92,6 +107,14 @@ export function spravaSveta(kod) {
     ztlumit: (uid, ano) => fb.set(r('stav/ztlumeni/' + uid), ano ? true : null),
     pozar: (ano) => fb.set(r('stav/bezPozaru'), !ano),
     pocasi: (typ) => fb.set(r('stav/pocasi'), typ || null),        // 'jasno' | 'snezi' | 'vanice' | null = samo
+    obdobi: (o) => fb.set(r('stav/obdobi'), o || null),             // 'jaro' | 'leto' | 'podzim' | 'zima' | null = samo
+    // úkol pro žáky: { id, typ: 'stavba' | 'sber' | 'text', text, sirka, delka, vec, pocet } (null = zrušit)
+    ukol: (u) => fb.set(r('stav/ukol'), u ? { ...u, id: Date.now().toString(36) } : null),
+    // vědomostní souboj: náhodná otázka z objevů pro všechny najednou
+    soutez: () => {
+      const ids = Object.keys(OBJEVY), objev = ids[Math.floor(Math.random() * ids.length)];
+      return fb.set(r('stav/soutez'), { id: Date.now().toString(36), objev, i: Math.floor(Math.random() * OBJEVY[objev].otazky.length), od: fb.serverTimestamp() });
+    },
     async tymy(ano, pocet = 4) {                      // zapne/vypne soutěž týmů; při zapnutí založí týmy, pokud nejsou
       if (ano) {
         const sn = await fb.get(r('tymy'));
@@ -459,7 +482,7 @@ export function vytvorSit(api) {
     zeb.forEach((t, i) => {
       const r = el('div');
       const jm = el('span'); jm.innerHTML = '';
-      const tecka = el('b', '● '); tecka.style.color = t.barva; jm.append(tecka, (i + 1) + '. ' + t.n + ' – ' + t.vekN + ' (' + t.objevu + ' objevů, ' + t.dny + ' dní) · ' + t.clenu + '/' + VELIKOST_TYMU + (t.jmena.length ? ': ' + t.jmena.join(', ') : ''));
+      const tecka = el('b', '● '); tecka.style.color = t.barva; jm.append(tecka, (i + 1) + '. ' + t.n + ' – ' + t.vekN + ' (' + t.objevu + ' objevů, ' + t.dny + ' dní, ' + t.body + ' bodů) · ' + t.clenu + '/' + VELIKOST_TYMU + (t.jmena.length ? ': ' + t.jmena.join(', ') : ''));
       r.append(jm);
       if (!svet.spravce && t.id !== mujTym) r.append(tl(t.clenu >= VELIKOST_TYMU ? 'Plno' : 'Přidat se', () => pridejSeKTymu(t.id), 'mala'));
       if (t.clenu >= VELIKOST_TYMU && t.id !== mujTym) r.lastChild.disabled = true;
@@ -538,9 +561,25 @@ export function vytvorSit(api) {
     const r6 = el('div', '', 'ks-radek');
     for (const [typ, text] of [[null, 'Počasí: samo'], ['jasno', 'Jasno'], ['snezi', 'Sněžení'], ['vanice', 'Vánice']])
       r6.append(tl(text, proved(() => s.pocasi(typ), typ === 'vanice' ? 'Vánice! Žáci se musí schovat.' : 'Počasí nastaveno.'), (st.pocasi || null) === typ ? 'zap' : ''));
+    const r7 = el('div', '', 'ks-radek');
+    for (const [o, text] of [[null, 'Období: samo'], ['jaro', 'Jaro'], ['leto', 'Léto'], ['podzim', 'Podzim'], ['zima', 'Zima']])
+      r7.append(tl(text, proved(() => s.obdobi(o), 'Roční období nastaveno.'), (st.obdobi || null) === o ? 'zap' : ''));
+    // úkol pro žáky a vědomostní souboj
+    const r8 = el('div', '', 'ks-radek');
+    const typ = el('select'); for (const [v, t] of [['stavba', 'Stavba (rozměry)'], ['sber', 'Sběr do skladu'], ['text', 'Vlastní úkol (text)']]) { const o = el('option', t); o.value = v; typ.append(o); }
+    const a1 = el('input'); a1.type = 'number'; a1.min = 1; a1.value = 4; a1.title = 'šířka / počet'; a1.style.width = '56px';
+    const a2 = el('input'); a2.type = 'number'; a2.min = 1; a2.value = 6; a2.title = 'délka'; a2.style.width = '56px';
+    const vec = el('select'); for (const [v, t] of [['poleno', 'polena'], ['maso', 'maso'], ['uzeneMaso', 'uzené maso'], ['obili', 'obilí'], ['7', 'prkna'], ['kozesina', 'kožešiny'], ['bronz', 'bronz']]) { const o = el('option', t); o.value = v; vec.append(o); }
+    const text = el('input'); text.placeholder = 'poznámka / zadání'; text.maxLength = 120;
+    const zadat = tl('Zadat úkol', proved(() => s.ukol(typ.value === 'stavba' ? { typ: 'stavba', sirka: +a1.value, delka: +a2.value, text: text.value }
+      : typ.value === 'sber' ? { typ: 'sber', vec: vec.value, pocet: +a1.value, text: text.value } : { typ: 'text', text: text.value }), 'Úkol zadán.'));
+    r8.append(el('span', 'Úkol:'), typ, a1, el('span', '×'), a2, vec, text, zadat);
+    const r9 = el('div', '', 'ks-radek');
+    if (st.ukol) r9.append(el('span', 'Teď platí úkol (' + st.ukol.typ + ').', 'ks-mala'), tl('Zrušit úkol', proved(() => s.ukol(null), 'Úkol zrušen.')));
+    r9.append(tl('Vědomostní souboj – otázka všem', proved(() => s.soutez(), 'Otázka odeslána všem hráčům.')));
     const r4 = el('div', '', 'ks-radek');
     r4.append(tl('Mapa světa (K)', () => { zavriOkno(); api.otevriMapu?.(); }), tl('Létat (F)', () => { zavriOkno(); api.prepniLetani?.(); }));
-    u.append(r1, r2, r3, r5, r6, r4);
+    u.append(r1, r2, r3, r5, r6, r7, r8, r9, r4);
     const seznam = el('div', '', 'ks-seznam');
     for (const [uid, h] of hraci) {
       const ztl = !!st.ztlumeni?.[uid];
@@ -639,6 +678,10 @@ export function vytvorSit(api) {
     bezPozaru: () => !!svet?.stav?.bezPozaru,
     pocasiUcitele: () => (['jasno', 'snezi', 'vanice'].includes(svet?.stav?.pocasi) ? svet.stav.pocasi : null),
     mojeUid: () => uzivatel?.uid || null,
+    mojeJmeno: () => jmeno,
+    ukolUcitele: () => (svet?.stav?.ukol?.id ? svet.stav.ukol : null),
+    soutez: () => (svet?.stav?.soutez?.id ? svet.stav.soutez : null),
+    obdobiUcitele: () => (['jaro', 'leto', 'podzim', 'zima'].includes(svet?.stav?.obdobi) ? svet.stav.obdobi : null),
     // obilí ve společném světě roste u jednoho hráče: toho s nejmenším uid mezi připojenými
     jsemPestitel: () => !!svet && [uzivatel.uid, ...hraci.keys()].sort()[0] === uzivatel.uid,
     ulozHrace,

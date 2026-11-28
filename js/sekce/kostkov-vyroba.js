@@ -7,6 +7,7 @@
 //    postup: ['krok 1', …]                                              – seřadit kroky
 //    nastroje: [{ nazev, prijme(id), rada }]                            – nástroj, který je potřeba (nespotřebuje se)
 //    otazka: { o, a, s, v } | null                                      – jen při první výrobě
+//    kovani: počet dobrých úderů | 0                                    – kovárna: kuj, když je kov žlutý až oranžový
 //  }
 //  api = { ikona(id) → dataURL, platno(id) → canvas 16×16, jmeno(id), mam() → [{ id, n }],
 //          priHotovo(), priZavreni(), zvuk(ok) }
@@ -37,6 +38,20 @@ function vytvorStav(ukol) {
     if (id === chce) { s.vyplneno[cil] = id; s.zprava = 'Správně! ' + cap(nazev) + ': ' + jmeno(id).toLowerCase() + '.'; s.dobre = true; return true; }
     s.zprava = cap(nazev) + ' z toho neuděláš. ' + rada; s.dobre = false; return false;
   };
+  // kování: rozžhavený kov chladne; dobrá rána je jen ve žluté až oranžové (asi 800–1150 °C)
+  s.kov = ukol.kovani ? { teplota: 300, dobrych: 0, potreba: ukol.kovani } : null;
+  s.ohrej = () => { s.kov.teplota = 1300; s.zprava = 'Kov je ve výhni rozžhavený doběla. Počkej, až zežloutne.'; s.dobre = true; };
+  s.uder = () => {
+    const t = s.kov.teplota;
+    if (t > 1150) { s.zprava = 'Moc horké – kov se drolí. Počkej, až zežloutne.'; s.dobre = false; s.kov.teplota -= 40; return false; }
+    if (t < 800) { s.zprava = 'Moc studené – kov by praskl! Ohřej ho ve výhni.'; s.dobre = false; return false; }
+    s.kov.dobrych++; s.kov.teplota -= 110;
+    s.zprava = s.kov.dobrych >= s.kov.potreba ? 'Vykováno!' : 'Dobrá rána! (' + s.kov.dobrych + '/' + s.kov.potreba + ')'; s.dobre = true; return true;
+  };
+  s.chladni = (dt) => { if (s.kov) s.kov.teplota = Math.max(20, s.kov.teplota - dt * (s.kov.teplota > 600 ? 140 : 60)); };
+  s.kovHotovo = () => !s.kov || s.kov.dobrych >= s.kov.potreba;
+  // po složení: kování (je-li) → otázka (je-li) → hotovo
+  s.dalsi = () => (!s.kovHotovo() ? 'kovani' : ukol.otazka && s.faze !== 'otazka' ? 'otazka' : 'hotovo');
   s.krok = (i) => {
     if (i === s.kroky.length) { s.kroky.push(i); s.zprava = s.kroky.length === ukol.postup.length ? 'Postup je správně!' : 'Ano, to je krok ' + s.kroky.length + '.'; s.dobre = true; return true; }
     s.zprava = 'Ještě ne. Co se musí udělat dřív?'; s.dobre = false; return false;
@@ -44,6 +59,7 @@ function vytvorStav(ukol) {
   return s;
 }
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+export const barvaKovu = (t) => (t < 550 ? ['#3a3a3a', 'tmavý – studený'] : t < 700 ? ['#7a2a1a', 'tmavě rudý'] : t < 800 ? ['#b02a18', 'třešňově rudý'] : t < 950 ? ['#ff5a1a', 'oranžový'] : t < 1150 ? ['#ffc040', 'žlutý'] : ['#fff4c8', 'bílý – moc horký']);
 
 // ---------- PC: HTML okno ----------
 const CSS = `
@@ -89,7 +105,7 @@ export function ukazSestavu(ukol, api) {
   const obal = el('div', null, 'kv'); obal.setAttribute('role', 'dialog'); obal.setAttribute('aria-label', 'Výroba: ' + ukol.nazev);
   const okno = el('div', null, 'kv-okno'); obal.append(okno); document.body.append(obal);
   let vybrana = null, hotovo = false;
-  const zavri = () => { obal.remove(); window.removeEventListener('keydown', klavesy, true); api.priZavreni?.(); };
+  const zavri = () => { clearInterval(interval); obal.remove(); window.removeEventListener('keydown', klavesy, true); api.priZavreni?.(); };
   const barvaRole = (r) => BARVY[s.role.indexOf(r) % BARVY.length];
   const img = (id) => { const i = el('img'); i.src = api.ikona(id); i.alt = api.jmeno(id); return i; };
   const vloz = (cil, id) => { if (id == null) { s.zprava = 'Nejdřív vyber surovinu vpravo (klikni nebo ji přetáhni).'; s.dobre = false; kresli(); return; }
@@ -104,6 +120,7 @@ export function ukazSestavu(ukol, api) {
     okno.innerHTML = '';
     okno.append(el('h2', 'Výroba: ' + ukol.nazev));
     if (s.faze === 'otazka') { kresliOtazku(); return; }
+    if (s.faze === 'kovani') { kresliKovani(); return; }
     okno.append(el('p', ukol.tvar
       ? 'Slož věc podle výkresu. Každá barva je jeden díl – přetáhni na něj správnou surovinu (nebo klikni na surovinu a pak na díl).'
       : 'Seřaď kroky výroby ve správném pořadí. Klikej na ně tak, jak jdou za sebou.'));
@@ -172,8 +189,9 @@ export function ukazSestavu(ukol, api) {
     const dole = el('div', null, 'kv-dole');
     const zrusit = el('button', 'Zavřít', 'kv-tl'); zrusit.type = 'button'; zrusit.onclick = zavri;
     const dal = el('button', ukol.otazka ? 'Hotovo – ještě otázka' : 'Vyrobit!', 'kv-tl hl'); dal.type = 'button';
+    dal.textContent = ukol.kovani ? 'Hotovo – teď kovat' : ukol.otazka ? 'Hotovo – ještě otázka' : 'Vyrobit!';
     dal.disabled = !s.hotovoSkladani();
-    dal.onclick = () => { if (ukol.otazka) { s.faze = 'otazka'; kresli(); } else dokonci(); };
+    dal.onclick = () => pokracuj();
     dole.append(zrusit, dal);
     okno.append(telo, zpr, dole);
     if (!dal.disabled) dal.focus();
@@ -201,10 +219,34 @@ export function ukazSestavu(ukol, api) {
     const z = el('button', 'Zavřít', 'kv-tl'); z.type = 'button'; z.onclick = zavri; dole.prepend(z);
     okno.append(dole);
   }
+  function pokracuj() { const f = s.dalsi(); if (f === 'hotovo') dokonci(); else { s.faze = f; s.zprava = f === 'kovani' ? 'Nejdřív kov rozžhav ve výhni.' : ''; kresli(); } }
+  // kovárna: kus kovu mění barvu podle teploty
+  let kovEl = null, kovText = null, kovZprava = null, interval = null;
+  function kresliKovani() {
+    okno.append(el('p', 'Kování: kov rozžhav ve výhni a pak do něj tluč kladivem, dokud je žlutý až oranžový. Když zčervená, ohřej ho znovu. (Klávesy: H = ohřát, mezerník = udeřit)'));
+    const kus = el('div'); kus.style.cssText = 'height:64px;border-radius:10px;border:3px solid #222;transition:background .1s';
+    kovEl = kus; kovText = el('p', '', 'kv-zprava'); kovZprava = el('p', s.zprava, 'kv-zprava');
+    const dole = el('div', null, 'kv-dole');
+    const z = el('button', 'Zavřít', 'kv-tl'); z.type = 'button'; z.onclick = zavri;
+    const oh = el('button', '🔥 Ohřát ve výhni (H)', 'kv-tl'); oh.type = 'button'; oh.onclick = () => { s.ohrej(); api.zvuk?.(true); obnovKov(); };
+    const ud = el('button', '🔨 Udeřit kladivem (mezerník)', 'kv-tl hl'); ud.type = 'button'; ud.onclick = () => { api.zvuk?.(s.uder()); if (s.kovHotovo()) pokracuj(); else obnovKov(); };
+    dole.append(z, oh, ud);
+    okno.append(kus, kovText, kovZprava, dole);
+    obnovKov();
+    if (!interval) interval = setInterval(() => { s.chladni(0.1); if (s.faze === 'kovani') obnovKov(); }, 100);
+  }
+  function obnovKov() {
+    if (!kovEl) return;
+    const [b, nazev] = barvaKovu(s.kov.teplota);
+    kovEl.style.background = b;
+    kovText.textContent = 'Kov je ' + nazev + ' (asi ' + Math.round(s.kov.teplota / 10) * 10 + ' °C) · dobrých ran: ' + s.kov.dobrych + '/' + s.kov.potreba;
+    kovZprava.textContent = s.zprava; kovZprava.style.color = s.dobre ? '#7dffb0' : '#ffb090';
+  }
   function dokonci() { if (hotovo) return; hotovo = true; api.priHotovo?.(); zavri(); }
   const klavesy = (e) => {
     e.stopPropagation();
     if (e.key === 'Escape') zavri();
+    if (s.faze === 'kovani') { if (e.key === 'h' || e.key === 'H') { s.ohrej(); obnovKov(); } if (e.key === ' ') { e.preventDefault(); api.zvuk?.(s.uder()); if (s.kovHotovo()) pokracuj(); else obnovKov(); } return; }
     const n = +e.key;
     if (s.faze === 'otazka' && s.odpoved == null && n >= 1 && n <= ukol.otazka.a.length) { s.odpoved = s.otazkaPoradi[n - 1]; api.zvuk?.(s.odpoved === ukol.otazka.s); kresli(); }
   };
@@ -229,11 +271,16 @@ export function vytvorSestavuVR(ukol, api) {
     ctx.textBaseline = 'top'; ctx.fillStyle = '#ffd36b'; ctx.font = 'bold 44px system-ui, sans-serif';
     ctx.fillText('Výroba: ' + ukol.nazev, 36, 26);
     ctx.font = '26px system-ui, sans-serif'; ctx.fillStyle = '#c9d6ea';
-    const navod = s.faze === 'otazka' ? ukol.otazka.o
+    const navod = s.faze === 'otazka' ? ukol.otazka.o : s.faze === 'kovani' ? 'Kuj, když je kov žlutý až oranžový. Když zčervená, ohřej ho.'
       : ukol.tvar ? '1) Vyber surovinu vpravo  2) klikni na díl dole' : 'Klikej na kroky ve správném pořadí.';
     let y = 84;
     for (const r of zalom(ctx, navod, c.width - 72).slice(0, 2)) { ctx.fillStyle = s.faze === 'otazka' ? '#fff' : '#c9d6ea'; ctx.fillText(r, 36, y); y += 32; }
-    if (s.faze !== 'otazka' && ukol.tvar) {                  // výkres
+    if (s.faze === 'kovani') {
+      const [b, nazev] = barvaKovu(s.kov.teplota);
+      ctx.fillStyle = b; ctx.fillRect(40, 170, c.width - 80, 70); ctx.strokeStyle = '#222'; ctx.lineWidth = 6; ctx.strokeRect(40, 170, c.width - 80, 70);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 30px system-ui, sans-serif';
+      ctx.fillText('Kov je ' + nazev + ' · rány ' + s.kov.dobrych + '/' + s.kov.potreba, 40, 252);
+    } else if (s.faze !== 'otazka' && ukol.tvar) {                  // výkres
       const sirka = Math.max(...ukol.tvar.map((r) => r.length)), vel = Math.min(58, 200 / ukol.tvar.length);
       ukol.tvar.forEach((radek, ry) => { for (let x = 0; x < sirka; x++) {
         const r = radek[x] || '.'; if (r === '.') continue;
@@ -261,7 +308,10 @@ export function vytvorSestavuVR(ukol, api) {
   function postavTlacitka() {
     for (const b of tlacitka) { g.remove(b); b.geometry.dispose(); b.material.map?.dispose(); b.material.dispose(); }
     tlacitka = [];
-    if (s.faze === 'otazka') {
+    if (s.faze === 'kovani') {
+      pridej('🔥 Ohřát ve výhni', '', -0.2, -0.05, 0.36, () => { s.ohrej(); api.zvuk?.(true); kresliPanel(); });
+      pridej('🔨 Udeřit kladivem', '', 0.2, -0.05, 0.36, () => { api.zvuk?.(s.uder()); if (s.kovHotovo()) pokracujVR(); else kresliPanel(); }, true);
+    } else if (s.faze === 'otazka') {
       const o = ukol.otazka;
       if (s.odpoved == null) s.otazkaPoradi.forEach((i, n) => pridej((n + 1) + ') ' + o.a[i], '', 0, -0.02 - n * 0.065, 0.74, () => { s.odpoved = i; api.zvuk?.(i === o.s); s.zprava = (i === o.s ? 'Správně! ' : 'Tentokrát ne. ') + (o.v || ''); s.dobre = i === o.s; obnov(); }));
       else if (s.odpoved === o.s) pridej('Vyrobit!', '', 0, -0.05, 0.4, () => dokonci(), true);
@@ -283,7 +333,7 @@ export function vytvorSestavuVR(ukol, api) {
         for (const i of s.poradi) { if (s.kroky.includes(i)) continue; pridej(ukol.postup[i], '', 0, y - n * 0.062, 0.74, () => { api.zvuk?.(s.krok(i)); obnov(); }); n++; }
         y -= n * 0.062;
       }
-      if (s.hotovoSkladani()) pridej(ukol.otazka ? 'Hotovo – ještě otázka' : 'Vyrobit!', '', 0, Math.min(-0.05, y), 0.4, () => { if (ukol.otazka) { s.faze = 'otazka'; s.zprava = ''; obnov(); } else dokonci(); }, true);
+      if (s.hotovoSkladani()) pridej(ukol.kovani ? 'Hotovo – teď kovat' : ukol.otazka ? 'Hotovo – ještě otázka' : 'Vyrobit!', '', 0, Math.min(-0.05, y), 0.4, () => pokracujVR(), true);
     }
     pridej('Zavřít', '', 0.31, 0.42, 0.14, () => { api.priZavreni?.(); });
   }
@@ -291,12 +341,14 @@ export function vytvorSestavuVR(ukol, api) {
     if (vybrana == null) { s.zprava = 'Nejdřív vpravo vyber surovinu.'; s.dobre = false; obnov(); return; }
     api.zvuk?.(s.vloz(cil, vybrana, api.jmeno)); vybrana = null; obnov();
   }
-  function dokonci() { if (hotovo) return; hotovo = true; api.priHotovo?.(); api.priZavreni?.(); }
+  function pokracujVR() { const f = s.dalsi(); if (f === 'hotovo') dokonci(); else { s.faze = f; s.zprava = ''; obnov(); } }
+  const interval = setInterval(() => { if (s.faze === 'kovani') { s.chladni(0.15); kresliPanel(); } }, 150);
+  function dokonci() { if (hotovo) return; hotovo = true; clearInterval(interval); api.priHotovo?.(); api.priZavreni?.(); }
   function obnov() { kresliPanel(); postavTlacitka(); }
   obnov();
   return {
     g,
     tlacitka: () => tlacitka,
-    zrus() { g.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } }); },
+    zrus() { clearInterval(interval); g.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } }); },
   };
 }

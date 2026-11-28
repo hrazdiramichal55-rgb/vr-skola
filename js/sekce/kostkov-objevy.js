@@ -39,13 +39,17 @@ let stylVlozen = false;
 const el = (tag, text, trida) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (trida) e.className = trida; return e; };
 
 // otevře kartu objevu; priVysledku(spravne) se zavolá po odpovědi, priZavreni po zavření
-export function ukazKartu({ id, otazka, priVysledku, priZavreni }) {
+export function ukazKartu({ id, otazka, priVysledku, priZavreni, souboj = false }) {
   if (!stylVlozen) { const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); stylVlozen = true; }
   const ob = OBJEVY[id], vek = VEKY[ob.vek];
   const obal = el('div', null, 'ko'); obal.setAttribute('role', 'dialog'); obal.setAttribute('aria-label', 'Objev: ' + ob.n);
   const k = el('div', null, 'ko-karta'); k.style.setProperty('--b', vek.barva);
-  k.append(el('div', 'Objev · ' + vek.n, 'ko-vek'), el('h2', ob.n), el('span', PREDMETY[ob.predmet], 'ko-predmet'), el('p', ob.text));
-  k.append(el('p', 'Když odpovíš správně, naučíš se: ' + ob.odemyka + '.', 'ko-mala'), el('div', otazka.o, 'ko-otazka'));
+  if (souboj) k.append(el('div', 'Vědomostní souboj · ' + PREDMETY[ob.predmet], 'ko-vek'), el('h2', 'Kdo bude nejrychlejší?'),
+    el('p', 'Učitel poslal otázku všem. Nejrychlejší tým se správnou odpovědí dostane 3 body, každý další správný tým 1 bod.', 'ko-mala'), el('div', otazka.o, 'ko-otazka'));
+  else {
+    k.append(el('div', 'Objev · ' + vek.n, 'ko-vek'), el('h2', ob.n), el('span', PREDMETY[ob.predmet], 'ko-predmet'), el('p', ob.text));
+    k.append(el('p', 'Když odpovíš správně, naučíš se: ' + ob.odemyka + '.', 'ko-mala'), el('div', otazka.o, 'ko-otazka'));
+  }
   const odp = el('div', null, 'ko-odpovedi'), vysledek = el('p', '', 'ko-vysledek');
   const zavri = () => { obal.remove(); window.removeEventListener('keydown', klavesy, true); priZavreni?.(); };
   let hotovo = false;
@@ -80,7 +84,7 @@ export function ukazKartu({ id, otazka, priVysledku, priZavreni }) {
 }
 
 // Kniha vědomostí (PC): co už znám a co mě čeká
-export function ukazKnihu({ znam, vek, priZavreni }) {
+export function ukazKnihu({ znam, vek, priZavreni, kronika = [] }) {
   if (!stylVlozen) { const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); stylVlozen = true; }
   const obal = el('div', null, 'ko'); obal.setAttribute('role', 'dialog'); obal.setAttribute('aria-label', 'Kniha vědomostí');
   const k = el('div', null, 'ko-karta'); k.style.setProperty('--b', VEKY[vek].barva);
@@ -93,6 +97,12 @@ export function ukazKnihu({ znam, vek, priZavreni }) {
       kn.append(d);
     } else kn.append(el('p', '🔒 ' + VEKY[ob.vek].n + ': ještě neobjeveno', 'ko-mala'));
   }
+  if (kronika.length) {                                   // kronika kmene: co se kdy stalo
+    const d = el('details'); d.open = false;
+    d.append(el('summary', '📜 Kronika kmene (' + kronika.length + ' zápisů)'));
+    for (const [den, text] of kronika.slice().reverse()) d.append(el('p', 'Den ' + den + ': ' + text, 'ko-mala'));
+    kn.append(d);
+  }
   const z = el('button', 'Zavřít (B)'); z.type = 'button';
   const zavri = () => { obal.remove(); window.removeEventListener('keydown', klavesy, true); priZavreni?.(); };
   z.onclick = zavri;
@@ -104,7 +114,7 @@ export function ukazKnihu({ znam, vek, priZavreni }) {
 }
 
 // ---------- karta objevu ve VR (3D panel s tlačítky) ----------
-export function vytvorKartuVR({ id, otazka, priVysledku, priZavreni }) {
+export function vytvorKartuVR({ id, otazka, priVysledku, priZavreni, souboj = false }) {
   const ob = OBJEVY[id], vek = VEKY[ob.vek];
   const g = new THREE.Group();
   const panel = vytvorPanel(0.62, 0.42, 1024);
@@ -112,11 +122,11 @@ export function vytvorKartuVR({ id, otazka, priVysledku, priZavreni }) {
   const kresli = (vysledekText, barva) => {
     pozadiPanelu(ctx, c.width, c.height);
     ctx.fillStyle = vek.barva; ctx.font = 'bold 30px system-ui, sans-serif'; ctx.textBaseline = 'top';
-    ctx.fillText('OBJEV · ' + vek.n.toUpperCase() + ' · ' + PREDMETY[ob.predmet].toUpperCase(), 40, 30);
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 52px system-ui, sans-serif'; ctx.fillText(ob.n, 40, 74);
+    ctx.fillText((souboj ? 'VĚDOMOSTNÍ SOUBOJ · ' : 'OBJEV · ' + vek.n.toUpperCase() + ' · ') + PREDMETY[ob.predmet].toUpperCase(), 40, 30);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 52px system-ui, sans-serif'; ctx.fillText(souboj ? 'Kdo bude nejrychlejší?' : ob.n, 40, 74);
     ctx.font = '30px system-ui, sans-serif'; ctx.fillStyle = '#d8e2f0';
     let y = 150;
-    for (const r of zalom(ctx, ob.text, c.width - 80).slice(0, 6)) { ctx.fillText(r, 40, y); y += 38; }
+    for (const r of zalom(ctx, souboj ? 'Nejrychlejší tým se správnou odpovědí dostane 3 body, každý další správný tým 1 bod.' : ob.text, c.width - 80).slice(0, 6)) { ctx.fillText(r, 40, y); y += 38; }
     ctx.font = 'bold 36px system-ui, sans-serif'; ctx.fillStyle = '#ffd36b';
     y += 12;
     for (const r of zalom(ctx, vysledekText || otazka.o, c.width - 80).slice(0, 4)) { ctx.fillStyle = barva || '#ffd36b'; ctx.fillText(r, 40, y); y += 44; }

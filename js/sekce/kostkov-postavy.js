@@ -196,7 +196,9 @@ export function vytvorPostavy(mapa, svetInfo) {
       const kHraci = hrac ? Math.hypot(hrac.x - p.x, hrac.z - p.z) : Infinity;
       const dravec = d.chovani === 'utoci' || d.chovani === 'plave';
       // dravec honí hráče (jen v Přežití uvnitř světa); žralok jen ve vodě
-      const honi = dravec && hrac?.ohrozeny && !(p.strach > 0) && kHraci < (d.chovani === 'plave' ? 10 : 8)
+      // pes (ochočený vlk) dravce zažene; vlk, kterého hráč krmí, chvíli neútočí
+      if (dravec && !p.pes && seznam.some((q) => q.pes && !q.mrtvy && Math.hypot(q.x - p.x, q.z - p.z) < 6)) { if (!(p.strach > 0)) rekni(p, 'Grr…'); p.strach = 3; }
+      const honi = dravec && !p.pes && !(p.mirny > p.cas) && hrac?.ohrozeny && !(p.strach > 0) && kHraci < (d.chovani === 'plave' ? 10 : 8)
         && (d.chovani !== 'plave' || hrac.veVode) && Math.abs(hrac.y - p.y) < 4;
       if (honi && !p.honi) rekni(p, d.zvuk || 'Grrr!');
       p.honi = honi;
@@ -223,6 +225,12 @@ export function vytvorPostavy(mapa, svetInfo) {
         const dx = hrac.x - p.x, dz = hrac.z - p.z, dist = Math.hypot(dx, dz);
         p.smer = Math.atan2(dx, dz);
         if (dist < 2.2) rychlost = 0;
+        else if (p.pes) rychlost = d.rychlost * (dist > 6 ? 2 : 1.2);
+        if (p.pes && dist > 24) { p.x = hrac.x - Math.sin(p.smer) * 2; p.z = hrac.z - Math.cos(p.smer) * 2; p.y = zem(p.x, p.z, hrac.y + 2) ?? hrac.y; }   // pes doběhne
+        if (p.pes && p.cas > (p.dalsiStek || 0)) {                 // pes štěká, když se blíží dravec
+          const q = seznam.find((o) => !o.mrtvy && !o.pes && (o.def.chovani === 'utoci') && Math.hypot(o.x - hrac.x, o.z - hrac.z) < 12);
+          if (q) { rekni(p, 'Haf! Haf!'); p.dalsiStek = p.cas + 15; svetInfo.priSteku?.(q.def); }
+        }
       } else if (p.cas > p.dalsiOtocka) {
         p.jde = Math.random() > 0.25;
         p.smer += (Math.random() - 0.5) * 2.5;
@@ -232,6 +240,10 @@ export function vytvorPostavy(mapa, svetInfo) {
 
       // --- pohyb po zemi ---
       const krok = rychlost * dt;
+      if (krok > 0 && d.zvire && d.chovani !== 'leta' && d.chovani !== 'plave') {   // stopy (ve sněhu je kreslí hra)
+        p.ujito = (p.ujito || 0) + krok;
+        if (p.ujito > 0.6 * (d.velikost || 1)) { p.ujito = 0; p.leva = !p.leva; svetInfo.priKroku?.(p); }
+      }
       if (krok > 0) {
         const nx = p.x + Math.sin(p.smer) * krok, nz = p.z + Math.cos(p.smer) * krok;
         const okraj = nx < 1 || nz < 1 || nx > NX - 1 || nz > NZ - 1;
@@ -333,6 +345,7 @@ export function vytvorPostavy(mapa, svetInfo) {
   function uder(ray, maxVzdalenost, sila = 1) {
     const p = zvireNaPaprsku(ray, maxVzdalenost);
     if (!p) return null;
+    if (p.pes) { rekni(p, 'Kňuč!'); return null; }               // psa neuhodíš
     if (p.def.lovne) {
       p.zdravi -= sila;
       if (p.zdravi <= 0) {
@@ -348,7 +361,32 @@ export function vytvorPostavy(mapa, svetInfo) {
     if (p.def.chovani !== 'plave' && p.def.chovani !== 'leta') { p.vy = 3; p.naZemi = false; }
     return p.def;
   }
+  // krmení masem: vlka jde krmením ochočit (3×), pak se z něj stane pes
+  function nakrmMasem(ray, maxVzdalenost) {
+    const p = zvireNaPaprsku(ray, maxVzdalenost);
+    if (!p || p.pes) return null;
+    if (p.def.n !== 'Vlk') return { jine: true, def: p.def };
+    p.krmen = (p.krmen || 0) + 1; p.mirny = p.cas + 120; p.honi = false; p.strach = 0;
+    rekni(p, p.krmen >= 3 ? '♥ ♥ ♥' : p.krmen === 2 ? 'Vrtí ocasem…' : 'Čmuchá… a sní to.');
+    return { vlk: true, krat: p.krmen, p };
+  }
+  // z vlka se stane pes: jiná barva, chodí za hráčem, štěká na dravce
+  function udelejPsa(p, vzor) {
+    mapa.remove(p.g);
+    p.g.traverse((o) => { o.geometry?.dispose(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach((x) => { x.map?.dispose(); x.dispose(); }); });
+    if (p.bublina) { p.bublina.material.map.dispose(); p.bublina.material.dispose(); p.bublina = null; }
+    p.def = vzor; p.pes = true; p.zdravi = 99; p.strach = 0;
+    p.g = sestavZvire(vzor); mapa.add(p.g); p.g.position.set(p.x, p.y, p.z);
+    rekni(p, 'Haf! ♥');
+  }
+  // pes uložený ve hře: objeví se vedle hráče
+  function pridejPsa(vzor, x, y, z) {
+    if (seznam.some((q) => q.pes)) return;
+    const g = sestavZvire(vzor); mapa.add(g); g.position.set(x, y, z);
+    seznam.push({ def: vzor, g, x, y, z, smer: 0, vy: 0, naZemi: true, cas: 0, dalsiOtocka: 1, faze: 0, jde: true, bublina: null, bublinaCas: 0,
+      dalsiRec: 5, hlad: 0, produktZa: null, textBubliny: '', zdravi: 99, mrtvy: false, znovu: 0, pes: true });
+  }
   const hladovych = () => (svetInfo.ochoceno && !svetInfo.ochoceno() ? 0 : seznam.filter((p) => p.def.zvire && p.def.produkt && !p.mrtvy && p.hlad > HLADOVE).length);
 
-  return { rozmisti, aktualizuj, zrus, nakrm, zvireNaPaprsku, hladovych, uder, get pocet() { return seznam.length; }, get seznam() { return seznam; } };
+  return { rozmisti, aktualizuj, zrus, nakrm, nakrmMasem, udelejPsa, pridejPsa, zvireNaPaprsku, hladovych, uder, get pocet() { return seznam.length; }, get seznam() { return seznam; } };
 }

@@ -104,7 +104,7 @@ export function vytvorRozhrani(api) {
     const s = api.stav();
     zablesk.style.opacity = s.zablesk.toFixed(2);
     kriz.hidden = !!stanice;
-    const klic = JSON.stringify([s.lista, s.vybranySlot, s.pocty, s.zivoty, s.maxZivotu, s.jidlo, s.maxJidla, s.teplo, s.maxTepla, s.mista, s.hodiny, s.text, s.textTrida, s.tvoreni]);
+    const klic = JSON.stringify([s.lista, s.vybranySlot, s.pocty, s.zivoty, s.maxZivotu, s.jidlo, s.maxJidla, s.voda, s.maxVody, s.teplo, s.maxTepla, s.mista, s.hodiny, s.text, s.textTrida, s.tvoreni]);
     if (klic === posledni) return;
     posledni = klic;
     s.lista.forEach((id, i) => { if (!sloty[i]) return; naplnSlot(sloty[i], id, s.tvoreni ? 0 : s.pocty[i]); sloty[i].classList.toggle('on', i === s.vybranySlot); });
@@ -112,6 +112,8 @@ export function vytvorRozhrani(api) {
       `<span style="color:${i < s.zivoty ? '#ff4a5a' : 'rgba(255,255,255,.3)'}">♥</span>`).join('') : '')
       + (s.maxJidla ? '<span class="kr-jidlo" title="Jídlo – když dojde, máš hlad">' + Array.from({ length: s.maxJidla }, (_, i) =>
         `<span style="opacity:${i < s.jidlo ? 1 : 0.25}">🍞</span>`).join('') + '</span>' : '')
+      + (s.maxVody ? '<span class="kr-jidlo" title="Voda – když dojde, máš žízeň">' + Array.from({ length: s.maxVody }, (_, i) =>
+        `<span style="opacity:${i < s.voda ? 1 : 0.25}">💧</span>`).join('') + '</span>' : '')
       + (s.maxTepla ? '<span class="kr-jidlo" title="Teplo – když dojde, mrzneš">' + Array.from({ length: s.maxTepla }, (_, i) =>
         (i < s.teplo ? '<span>🔥</span>' : '<span style="opacity:.6">❄</span>')).join('') + '</span>' : '')
       + (s.mista ? '<span class="kr-jidlo" title="Místa v batohu">🎒 ' + s.mista + '</span>' : '');
@@ -161,13 +163,16 @@ export function vytvorRozhrani(api) {
       pridat('🎒 Batoh a výroba (E)', () => { otevri('batoh'); });
       pridat('👥 Hrát spolu', () => { zavri(); api.akce.hratSpolu(); });
       if (s.muzeLetat) pridat('🕊 Létat (F)', () => { zavri(); api.akce.letat(); });
+      if (s.remeslo) pridat('🛠 Řemeslo: ' + s.remeslo + ' (klikni = další)', () => { api.akce.remeslo(); posledni = ''; setTimeout(() => vykresliOkno(), 0); });
+      if (!s.tvoreni) pridat(s.ukolText ? '📋 Zkontrolovat úkol od učitele' : '📏 Změřit stavbu (stoupni si dovnitř)', () => { zavri(); api.akce.ukol(); });
+      if (s.ukolText) { const u = document.createElement('div'); u.className = 'kr-tip'; u.textContent = s.ukolText; n.append(u); }
       pridat('🪑 Zpět ke stolu', () => { zavri(); api.akce.stul(); });
       pridat(jisteNovy ? '⚠ Opravdu nový svět? Klikni znovu' : '🌍 Nový svět (začít od nuly)', () => {
         if (!jisteNovy) { jisteNovy = true; vykresliOkno(); return; }
         jisteNovy = false; zavri(); api.akce.novySvet();
       });
       const ovl = document.createElement('div'); ovl.className = 'kr-tip';
-      ovl.textContent = 'Ovládání: WASD chůze · myš rozhlížení · mezerník skok · Shift běh · levé tlačítko těžit / udeřit · pravé položit, použít, sníst, dát spoluhráči · 1–6 a kolečko místa v ruce · E batoh · B kniha vědomostí · K mapa · F létání · Q mluvit · T zprávy · V vidím se · N čas · M zvuk · H hudba · Esc nastavení';
+      ovl.textContent = 'Ovládání: WASD chůze · myš rozhlížení · mezerník skok · Shift běh · levé tlačítko těžit / udeřit · pravé položit, použít, sníst, dát spoluhráči · 1–6 a kolečko místa v ruce · E batoh · B kniha vědomostí a kronika · K mapa · G sáně, vůz, loďka · F létání · Q mluvit · T zprávy · V vidím se · N čas · M zvuk · H hudba · Esc nastavení';
       n.append(ovl);
       panel.append(n);
       okno.append(panel);

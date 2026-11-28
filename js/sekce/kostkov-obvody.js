@@ -164,7 +164,7 @@ export function vytvorObvody(svet) {
   function krok() {
     const bloky = new Map();               // klíč → { x, y, z, id (uložené) }
     for (const [k, id] of svet.zmeny) {
-      if (!jeObvod(id)) continue;
+      if (!jeObvod(id) && !svet.jeZdroj?.(id, ...k.split(',').map(Number))) continue;   // i vodní kolo (dynamo)
       const [x, y, z] = k.split(',').map(Number);
       bloky.set(k, { x, y, z, id });
     }
@@ -176,6 +176,7 @@ export function vytvorObvody(svet) {
       const q = bloky.get(qk); if (!q) return false;
       const id = q.id;
       if (id === VYP_ZAP || id === TLAC_ZAP) return true;
+      if (svet.jeZdroj?.(id, q.x, q.y, q.z)) return true;
       if (id === CIDLO) return noc;
       if (id === MIKRO) return svet.mikro.vystup(qk);
       if (id === DRAT) return napajene.has(qk);

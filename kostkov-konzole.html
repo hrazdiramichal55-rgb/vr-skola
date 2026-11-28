@@ -256,16 +256,16 @@ function kartaSveta(sv) {
   function kresliTymy() {
     tymyEl.innerHTML = '';
     if (!stav.tymy) return;
-    const t = el('table'); t.innerHTML = '<thead><tr><th>Pořadí</th><th>Tým</th><th>Věk</th><th>Přežito dní</th><th>Objevů</th><th>Členové</th></tr></thead>';
+    const t = el('table'); t.innerHTML = '<thead><tr><th>Pořadí</th><th>Tým</th><th>Věk</th><th>Přežito dní</th><th>Objevů</th><th>Úkolů</th><th>Body</th><th>Členové</th></tr></thead>';
     const b = el('tbody');
     zebricek(tymy).forEach((x, i) => {
       const tr = el('tr');
-      [String(i + 1) + '.', '● ' + x.n, x.vekN, String(x.dny), String(x.objevu), x.clenu + '/' + VELIKOST_TYMU + (x.jmena.length ? ' – ' + x.jmena.join(', ') : '')].forEach((v, j) => { const td = el('td', v); if (j === 1) td.style.color = x.barva; tr.append(td); });
+      [String(i + 1) + '.', '● ' + x.n, x.vekN, String(x.dny), String(x.objevu), String(x.ukolu), String(x.body), x.clenu + '/' + VELIKOST_TYMU + (x.jmena.length ? ' – ' + x.jmena.join(', ') : '')].forEach((v, j) => { const td = el('td', v); if (j === 1) td.style.color = x.barva; tr.append(td); });
       b.append(tr);
     });
     t.append(b);
     const w = el('div', '', 'tabulka'); w.append(t);
-    tymyEl.append(el('p', 'Soutěž týmů:', 'mala'), w);
+    tymyEl.append(el('p', 'Soutěž týmů (body: nejrychlejší správná odpověď v souboji 3, další správné 1, splněný úkol 2):', 'mala'), w);
   }
   const odhl = [];
   const chyba = (e) => alert('Nepovedlo se (' + (e.code || e.message) + ').');
@@ -290,6 +290,14 @@ function kartaSveta(sv) {
       tl(stav.hlas ? 'Zakázat mikrofony' : 'Povolit mikrofony', akce(() => s.hlas(!stav.hlas)), stav.hlas ? 'zap' : ''),
       tl(stav.tymy ? 'Vypnout soutěž týmů' : 'Zapnout soutěž týmů', akce(() => s.tymy(!stav.tymy)), stav.tymy ? 'zap' : ''),
       tl(stav.uzavreno ? 'Otevřít svět' : 'Zavřít svět', akce(() => s.zavrit(!stav.uzavreno)), stav.uzavreno ? 'zap' : ''),
+      tl('Vědomostní souboj', akce(() => s.soutez())),
+      tl('Zadat úkol…', () => {
+        const typ = prompt('Typ úkolu: napiš „stavba“, „sber“ nebo „text“', 'stavba'); if (!typ) return;
+        if (typ === 'stavba') { const r2 = (prompt('Vnitřní rozměry domu (např. 4x6)', '4x6') || '').split(/[x×*]/).map((x) => +x); if (r2.length === 2 && r2.every((x) => x > 0)) s.ukol({ typ: 'stavba', sirka: r2[0], delka: r2[1], text: '' }).catch(chyba); }
+        else if (typ === 'sber') { const vec = prompt('Co sbírat do skladu? (poleno, maso, uzeneMaso, obili, 7 = prkna, kozesina, bronz)', 'poleno'); const n = +prompt('Kolik kusů?', '30'); if (vec && n > 0) s.ukol({ typ: 'sber', vec, pocet: n, text: '' }).catch(chyba); }
+        else { const t2 = prompt('Zadání úkolu (zobrazí se žákům nahoře ve hře)'); if (t2) s.ukol({ typ: 'text', text: t2.slice(0, 120) }).catch(chyba); }
+      }),
+      stav.ukol ? tl('Zrušit úkol', akce(() => s.ukol(null))) : el('span'),
       tl('Smazat svět', akce(async () => { if (confirm('Opravdu smazat svět ' + kod + '? Stavby i záznamy o návštěvách zmizí a nejde to vrátit.')) await s.smazat(sv.uid); }), 'nebezpecne'));
     hraciEl.innerHTML = '';
     for (const [uid, h] of Object.entries(hraci)) {
