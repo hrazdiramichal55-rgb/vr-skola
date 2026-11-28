@@ -50,7 +50,8 @@ import { ukazUkoly } from './kostkov-ukoly.js';
 
 const NX = VELIKOST_SVETA, NZ = VELIKOST_SVETA, NY = 32, CH = 16, NCX = NX / CH, NCZ = NZ / CH, MORE = 9;
 const KLIC = 'vr-skola-kostkov-v1';
-const VERZE_PREZITI = 2;   // 2 = Přežití od doby ledové; starší uložené hry začnou Přežití znovu (stavby zůstanou)
+const VERZE_PREZITI = 2;
+const VERZE_HRY = '1.7 · 28. 11. 2026';   // zvyšovat při každém nahrání na web (je vidět v Nastavení a u stolu)   // 2 = Přežití od doby ledové; starší uložené hry začnou Přežití znovu (stavby zůstanou)
 const PLOCHA = NX * NZ / 4096;                             // kolikrát je svět větší než původní 64 × 64
 const STUL = { y: 0.78, z: -0.9, meritko: 1.2 / NX };   // stůl se světem širokým 1,2 m
 const OTOCENI = Math.PI / 6;                               // gravitaci, skok a rychlost nastavují děti v Dílně (Pravidla)
@@ -2416,7 +2417,7 @@ export default {
 
     function popisRezimu() {
       if (rezim === 'stul') {
-        tlRezim.userData.text = 'Vstoupit do světa';
+        tlRezim.userData.text = 'Vstoupit do světa  · v' + VERZE_HRY.split(' ')[0];
         tlRezim.userData.podtext = renderer.xr.isPresenting ? 'kam míříš paprskem, tam se objevíš'
           : ovladani === 'pc' ? 'chůze s myší a klávesnicí, kam míříš, tam se objevíš' : 'nasaď brýle a stiskni ENTER VR';
       } else {
@@ -2524,6 +2525,7 @@ export default {
     // jak vysoko blok opravdu sahá (pro míření, rámeček a praskliny): sníh, koleje, postel a nízké rostliny
     const VYSKA_ROSTLIN = { [OBILI0]: 0.3, [OBILI0 + 1]: 0.5, [OBILI0 + 2]: 0.75, [OBILI_ZRALE]: 0.9, [POCHODEN]: 0.7, [OHNISTE]: 0.35,
       [OHEN_HORI]: 0.8, [HERMANEK]: 0.5, [JITROCEL]: 0.45, [MATA]: 0.55 };
+    const sirkaZasahu = (id) => (BL[id]?.kytka && id !== KRAPNIK_STROP && id !== KRAPNIK_DNO && id !== OHEN ? 0.6 : 1);   // rostliny jsou úzké
     function vyskaZasahu(id) {
       const b = BL[id]; if (!b) return 1;
       if (b.kytka) return VYSKA_ROSTLIN[id] ?? (id === KRAPNIK_STROP || id === KRAPNIK_DNO || id === CEDULE || id === OHEN ? 1 : 0.6);
@@ -2545,7 +2547,14 @@ export default {
         const id = get(x, y, z);
         // nízký blok (sníh, koleje, postel) trefí paprsek jen v jeho skutečné výšce, jinak letí dál k bloku za ním
         const vys = id ? vyskaZasahu(id) : 1;
-        const tDal = Math.min(tx, ty, tz), nadNim = vys < 1 && Math.min(o.y + d.y * t, o.y + d.y * tDal) > y + vys;
+        const tDal = Math.min(tx, ty, tz);
+        let nadNim = vys < 1 && Math.min(o.y + d.y * t, o.y + d.y * tDal) > y + vys;
+        if (!nadNim && id && sirkaZasahu(id) < 1) {                 // úzká rostlina: paprsek musí projít blízko jejího středu (a pod její výškou)
+          const pul = sirkaZasahu(id) / 2; let blizko = false;
+          for (let i = 0; i <= 6 && !blizko; i++) { const tt = t + (tDal - t) * i / 6, px = o.x + d.x * tt - x - 0.5, pz = o.z + d.z * tt - z - 0.5, py = o.y + d.y * tt - y;
+            if (Math.abs(px) <= pul && Math.abs(pz) <= pul && py <= vys) blizko = true; }
+          nadNim = !blizko;
+        }
         if (id && !nadNim && (id !== VODA || sVodou) && !(sVodou && (BL[id]?.kytka || (BL[id]?.vyska ?? 1) < 0.5))) return { x, y, z, n, id, vzdalenost: t * (rezim === 'stul' ? STUL.meritko : 1) };
         if (tx < ty && tx < tz) { x += sx; t = tx; tx += dx; n = [-sx, 0, 0]; }
         else if (ty < tz) { y += sy; t = ty; ty += dy; n = [0, -sy, 0]; }
@@ -3001,6 +3010,7 @@ export default {
         mista: hra === 'preziti' ? sloty() + '/' + kapacita() : '',
         text: zprava || (mujUkol() ? '📋 Tvůj úkol: ' + mujUkol().n + ' – ' + mujUkol().popis + ' (U = všechny úkoly)' : dalsiUkol()), textTrida: zprava ? (zpravaDobra ? 'dobre' : 'spatne') : '',
         tvoreni: hra === 'tvoreni', zvuk: zvuky.jeZapnuto(), zablesk, muzeLetat: muzeLetat(),
+        verze: VERZE_HRY,
         zvukText: !zvuky.jeZapnuto() ? 'Ticho' : zvuky.jeHudba() ? 'Zvuk i hudba' : 'Jen zvuky',
         remeslo: hra === 'preziti' && znamObjev('remesla') ? (remeslo() ? REMESLA[remeslo()][0] + ' – ' + REMESLA[remeslo()][1] : 'zatím žádné') : '',
         ukolText: ukolUcitele() ? 'Úkol od učitele: ' + popisUkolu(ukolUcitele()) + (ukolSplnen(ukolUcitele()) ? ' ✓ splněno' : '') : '',
@@ -5382,7 +5392,7 @@ export default {
         prasklina.visible = tezba.postup > 0;
         if (prasklina.visible) {
           const vysT = vyskaZasahu(get(tezba.x, tezba.y, tezba.z));
-          prasklina.scale.y = vysT; prasklina.position.set(tezba.x + .5, tezba.y + vysT / 2, tezba.z + .5);   // praskliny jen tak vysoké jako blok
+          const sirT = sirkaZasahu(get(tezba.x, tezba.y, tezba.z)); prasklina.scale.set(sirT, vysT, sirT); prasklina.position.set(tezba.x + .5, tezba.y + vysT / 2, tezba.z + .5);   // praskliny jen tak vysoké jako blok
           const st = Math.min(STUPNU - 1, Math.floor(tezba.postup * STUPNU));
           if (prasklina.material.map !== texPraskliny[st]) { prasklina.material.map = texPraskliny[st]; prasklina.material.needsUpdate = true; }
         }
@@ -5399,7 +5409,7 @@ export default {
 
         obrys.visible = !!h;
         h0 = h;
-        if (h) { const vys = vyskaZasahu(h.id); obrys.scale.y = vys; obrys.position.set(h.x + .5, h.y + vys / 2, h.z + .5); }   // rámeček jen tak vysoký jako blok
+        if (h) { const vys = vyskaZasahu(h.id), sir = sirkaZasahu(h.id); obrys.scale.set(sir, vys, sir); obrys.position.set(h.x + .5, h.y + vys / 2, h.z + .5); }   // rámeček jen tak vysoký jako blok
         if (h && rezim === 'stul') posledniMireni = h;
       },
 

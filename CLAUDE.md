@@ -15,6 +15,7 @@ three.js 0.160 z jsdelivr přes importmap, bez build kroku. Publikováno přes G
 
 ## Kostkov (kostičkový svět pro děti, hlavní projekt)
 Soubory `js/sekce/kostkov*.js`:
+- Verze hry: `VERZE_HRY` v kostkov.js – zvýšit při každém nahrání (vidět v Nastavení a na tlačítku u stolu).
 - `kostkov.js` – svět 256×256×32 (VELIKOST_SVETA v kostkov-sit.js; PLOCHA škáluje rudy a zvířata; kousky se stavějí postupně kolem hráče – `stavejPostupne`, VR 64 bloků, PC 72, stůl celý / VR 96), generování, vykreslování po kouscích, fyzika hráče, těžba/stavění, Přežití/Tvoření, den a noc, životy, hlad (🍞 0–10), rudy, pec, truhlárna, postel, statek (motyka → pole, semínka z trávy, obilí roste ve 4 fázích – u vody rychleji, chléb, jablka z listí, ploty, krmení zvířat obilím → vejce/mléko/vlna). Praskliny a úlomky při těžbě, předmět v ruce (PC vpravo dole, VR v pravém ovladači), ve VR se těží i dotykem ruky. Na PC chůze s myší (pointer lock, záložní ovládání táhnutím), ve VR páčky; stavebnice na stole i chůze uvnitř.
 - `kostkov-dilna.js` – výchozí obsah hry (`vychoziDilna`: bloky, stromy, zvířata, pravidla). Editor Dílny už hráči neotevřou (uživatel ho nechtěl). Původně Dílna (HTML editor na PC): bloky (výskyt, nástroj, zvuk, svítí), kytky, stromy, postavičky, zvířata, moje postava, pravidla. Ukládá se do localStorage a do souboru .json.
 - `kostkov-postavy.js` – postavičky a zvířata (chůze, skákání, útěk, létání, řeč).

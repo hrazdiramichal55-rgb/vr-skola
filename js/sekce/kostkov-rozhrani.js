@@ -175,6 +175,7 @@ export function vytvorRozhrani(api) {
       const ovl = document.createElement('div'); ovl.className = 'kr-tip';
       ovl.textContent = 'Ovládání: WASD chůze · myš rozhlížení · mezerník skok · Shift běh · levé tlačítko těžit / udeřit · pravé položit, použít, sníst, dát spoluhráči · 1–6 a kolečko místa v ruce · E batoh · U úkoly kmene · B kniha vědomostí a kronika · K mapa · G sáně, vůz, loďka · F létání · Q mluvit · T zprávy · V vidím se · N čas · M zvuk · H hudba · Esc nastavení';
       n.append(ovl);
+      const ver = document.createElement('div'); ver.className = 'kr-tip'; ver.textContent = 'Kostkov – verze ' + (s.verze || '?'); n.append(ver);
       panel.append(n);
       okno.append(panel);
       return;
