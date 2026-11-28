@@ -51,7 +51,7 @@ import { ukazUkoly } from './kostkov-ukoly.js';
 const NX = VELIKOST_SVETA, NZ = VELIKOST_SVETA, NY = 40, CH = 16, NCX = NX / CH, NCZ = NZ / CH, MORE = 9;
 const KLIC = 'vr-skola-kostkov-v1';
 const VERZE_PREZITI = 2;
-const VERZE_HRY = '2.0 · 28. 11. 2026';   // zvyšovat při každém nahrání na web (je vidět v Nastavení a u stolu)   // 2 = Přežití od doby ledové; starší uložené hry začnou Přežití znovu (stavby zůstanou)
+const VERZE_HRY = '2.2 · 28. 11. 2026';   // zvyšovat při každém nahrání na web (je vidět v Nastavení a u stolu)   // 2 = Přežití od doby ledové; starší uložené hry začnou Přežití znovu (stavby zůstanou)
 const PLOCHA = NX * NZ / 4096;                             // kolikrát je svět větší než původní 64 × 64
 const STUL = { y: 0.78, z: -0.9, meritko: 1.2 / NX };   // stůl se světem širokým 1,2 m
 const OTOCENI = Math.PI / 6;                               // gravitaci, skok a rychlost nastavují děti v Dílně (Pravidla)
@@ -67,7 +67,7 @@ const SNIH_TRAVA = 198, OHEN_HORI = 199, OHEN = 200, TRUHLA = 201, SKLAD = 202;
 const POSTEL_HLAVA = 203, SNIH_VRSTVA = 204, SNIH_BLOK = 205;
 const SNIH_VRSTVA2 = 231, SNIH_VRSTVA3 = 232;
 const jeLed = (id) => id === LED || id === LED_TENKY;
-const BALVAN = 234, KLADKA = 235, PULBLOK = 236, SLUNECNI_HODINY = 237, CLANEK = 238, MLYN = 239, PRAMEN = 240, HLINA_PUL = 241, LED_TENKY = 242;   // fyzika: páka, kladka, šikmá plocha, slunce, článek                                     // sníh přibývá: tenká vrstva → třetina → dvě třetiny bloku
+const BALVAN = 234, KLADKA = 235, PULBLOK = 236, SLUNECNI_HODINY = 237, CLANEK = 238, MLYN = 239, PRAMEN = 240, HLINA_PUL = 241, LED_TENKY = 242, HROMOSVOD = 243;   // fyzika: páka, kladka, šikmá plocha, slunce, článek                                     // sníh přibývá: tenká vrstva → třetina → dvě třetiny bloku
 const VRSTVY_SNEHU = [SNIH_VRSTVA, SNIH_VRSTVA2, SNIH_VRSTVA3];
 const jeSnih = (id) => id === SNIH_VRSTVA || id === SNIH_VRSTVA2 || id === SNIH_VRSTVA3;
 const LED = 206, HRANICE = 207, SPALEK = 208, KOZLIK = 209;
@@ -121,6 +121,7 @@ const BL = {
   [PULBLOK]:       { n: 'Půlblok (rampa)', t: [8, 8, 8],       pevny: 1, vyska: 0.5, barva: '#ba9058' },
   [SLUNECNI_HODINY]: { n: 'Sluneční hodiny', t: [208, 3, 3],   pevny: 1, vyska: 0.3, barva: '#a8a8b0' },
   [HLINA_PUL]:     { n: 'Skopnutá hlína',  t: [2, 2, 2],       pevny: 1, vyska: 0.5, barva: '#7e5a3c' },
+  [HROMOSVOD]:     { n: 'Hromosvod',       t: [191, 191, 191], pevny: 1, barva: '#b87333' },
   [PRAMEN]:        { n: 'Pramen',          t: [3, 3, 3],       pevny: 1, barva: '#5f87b0' },
   [MLYN]:          { n: 'Větrný mlýn',     t: [190, 189, 8],   pevny: 1, barva: '#c8b890' },
   [CLANEK]:        { n: 'Ovocný článek',   t: [209, 209, 209], pevny: 1, vyska: 0.6, barva: '#d8783a', obvod: 1 },
@@ -156,7 +157,7 @@ const BL = {
 Object.assign(BL, blokyObvodu());               // logické obvody a Mikrokostka (kostkov-obvody.js)
 // dlaždice 112–116 jsou kresby pece, postele a pochodně (posledního řádku atlasu se Dílna nedotkne)
 const PRVNI_REZERVOVANA = 112;
-const PALETA = [TRAVA, HLINA, KAMEN, PISEK, KMEN, LISTI, PRKNA, CIHLY, SKLO, UHLI_RUDA, ZELEZO_RUDA, TRUHLARNA, PEC, POCHODEN, POSTEL, POLE, PLOT, OBILI_ZRALE, ZEBRIK, LISTI_JABLKA, MED_RUDA, CIN_RUDA, OHNISTE, OHEN_HORI, TRUHLA, SKLAD, SNIH_TRAVA, SNIH_VRSTVA, SNIH_BLOK, VYSOKA_PEC, LED, HRANICE, SPALEK, KOZLIK, KRAPNIK_STROP, KRAPNIK_DNO, MALBA_MAMUT, MALBA_SOB, MALBA_KUN, MALBA_RUKA, KOVADLINA, CEDULE, TRZISTE, VODNI_KOLO, KOLEJ, KOMIN, ZELEZITA_PUDA, MEDENKA, CINOVY_STERK, UHELNY_VYCHOZ, HERMANEK, JITROCEL, MATA, VCELI_UL, UL, BALVAN, KLADKA, PULBLOK, SLUNECNI_HODINY, CLANEK, MLYN, HLINA_PUL, LED_TENKY, ...PALETA_OBVODU];   // + vlastní bloky, kytky a sazenice z Dílny
+const PALETA = [TRAVA, HLINA, KAMEN, PISEK, KMEN, LISTI, PRKNA, CIHLY, SKLO, UHLI_RUDA, ZELEZO_RUDA, TRUHLARNA, PEC, POCHODEN, POSTEL, POLE, PLOT, OBILI_ZRALE, ZEBRIK, LISTI_JABLKA, MED_RUDA, CIN_RUDA, OHNISTE, OHEN_HORI, TRUHLA, SKLAD, SNIH_TRAVA, SNIH_VRSTVA, SNIH_BLOK, VYSOKA_PEC, LED, HRANICE, SPALEK, KOZLIK, KRAPNIK_STROP, KRAPNIK_DNO, MALBA_MAMUT, MALBA_SOB, MALBA_KUN, MALBA_RUKA, KOVADLINA, CEDULE, TRZISTE, VODNI_KOLO, KOLEJ, KOMIN, ZELEZITA_PUDA, MEDENKA, CINOVY_STERK, UHELNY_VYCHOZ, HERMANEK, JITROCEL, MATA, VCELI_UL, UL, BALVAN, KLADKA, PULBLOK, SLUNECNI_HODINY, CLANEK, MLYN, HLINA_PUL, LED_TENKY, HROMOSVOD, ...PALETA_OBVODU];   // + vlastní bloky, kytky a sazenice z Dílny
 
 // ---------- režim Přežití: nástroje, těžba a výroba ----------
 // Na začátku je batoh prázdný. Rukou jde vytěžit dřevo, z něj se vyrobí
@@ -264,6 +265,7 @@ const TEZBA = {
   [CLANEK]:        { tvrdost: 0.5, dava: CLANEK },
   [MLYN]:          { tvrdost: 2, nastroj: 'sekera', dava: MLYN },
   [HLINA_PUL]:     { tvrdost: 0.5, nastroj: 'lopata', dava: HLINA },
+  [HROMOSVOD]:     { tvrdost: 1.5, nastroj: 'krumpac', dava: HROMOSVOD },
   [PRAMEN]:        { tvrdost: 3, nastroj: 'krumpac', dava: KAMEN },
   [SNIH_VRSTVA2]:  { tvrdost: 0.35, nastroj: 'lopata', dava: 'snih', navic: ['snih', 1], navicKolik: 1 },
   [SNIH_VRSTVA3]:  { tvrdost: 0.45, nastroj: 'lopata', dava: 'snih', navic: ['snih', 1], navicKolik: 2 },
@@ -345,6 +347,7 @@ const RECEPTY = [
   { n: 'Kladka',           dava: [KLADKA, 1],       potreba: [[PRKNA, 2], [KLACKY, 2], [KOZESINA, 1]], kde: 'truhlarna', objev: 'kolo' },
   { n: 'Kovářské kleště',  dava: [KLESTE, 1],       potreba: [[BRONZ, 1], [KLACKY, 2]], kde: 'truhlarna', objev: 'bronz' },
   { n: 'Teploměr',         dava: [TEPLOMER, 1],     potreba: [[MED, 1], [ZELEZO, 1]], kde: 'kovadlina', objev: 'zelezo' },
+  { n: 'Hromosvod',        dava: [HROMOSVOD, 1],    potreba: [[ZELEZO, 2], [MED, 1]], kde: 'kovadlina', objev: 'zelezo' },
   { n: 'Kompas',           dava: [KOMPAS, 1],       potreba: [[ZELEZO, 1], [KAMEN, 1]], kde: 'truhlarna', objev: 'zelezo' },
   { n: 'Větrný mlýn',      dava: [MLYN, 1],         potreba: [[PRKNA, 4], [KOZESINA, 2], [ZELEZO, 1]], kde: 'truhlarna', objev: 'vodnikolo' },
   { n: 'Ovocný článek',    dava: [CLANEK, 1],       potreba: [[MED, 1], [ZELEZO, 1], [JABLKO, 1]], kde: 'truhlarna', objev: 'elektrina' },
@@ -507,6 +510,11 @@ export default {
 
   spust(app) {
     const { scene, camera, renderer } = app;
+    // v Kostkovu vlevo nahoře jen tlačítko Hlavní nabídka (text nápovědy překážel)
+    const napoveda = document.getElementById('napoveda');
+    const skryteNapovedy = napoveda ? [...napoveda.children].filter((e) => e.id !== 'tlacitkoMenu' && !e.hidden) : [];
+    for (const e of skryteNapovedy) e.style.display = 'none';
+    if (napoveda) { napoveda.dataset.kostkov = '1'; napoveda.style.background = 'transparent'; napoveda.style.boxShadow = 'none'; napoveda.style.border = 'none'; napoveda.style.padding = '0'; }
     const koren = new THREE.Group();
     const NEBE = new THREE.Color(0x8ec5e6);
     scene.background = NEBE.clone();
@@ -1315,6 +1323,18 @@ export default {
     // průhledné okolí: sousední stěna se kreslí, když je vedle vzduch, sklo, voda nebo kytka
     const pruhledny = (id) => !id || BL[id]?.pruhl || BL[id]?.kytka || (BL[id]?.vyska ?? 1) < 1;   // nižší blok (postel, sníh) nezakryje souseda
     const kusy = [];
+    // ---- stíny v rozích (ambient occlusion) ----
+    const plny = (x, y, z) => { if (x < 0 || z < 0 || x >= NX || z >= NZ || y < 0) return true; const id = get(x, y, z); const d = id && BL[id]; return !!d && !!d.pevny && !d.pruhl && !d.kytka && (d.vyska ?? 1) >= 1; };
+    const aoVrchol = (x, y, z, f, px, py, pz) => {      // 0..3 plných sousedů u rohu stěny → tmavší roh
+      const bx = x + f.d[0], by = y + f.d[1], bz = z + f.d[2];
+      const o = [px * 2 - 1, py * 2 - 1, pz * 2 - 1];
+      const osy = [0, 1, 2].filter((a) => f.d[a] === 0);
+      const a1 = [0, 0, 0], a2 = [0, 0, 0]; a1[osy[0]] = o[osy[0]]; a2[osy[1]] = o[osy[1]];
+      const s1 = plny(bx + a1[0], by + a1[1], bz + a1[2]), s2 = plny(bx + a2[0], by + a2[1], bz + a2[2]);
+      const r = plny(bx + a1[0] + a2[0], by + a1[1] + a2[1], bz + a1[2] + a2[2]);
+      return s1 && s2 ? 3 : (s1 ? 1 : 0) + (s2 ? 1 : 0) + (r ? 1 : 0);
+    };
+    const AO = [1, 0.8, 0.66, 0.52];
     function postavKus(cx, cz) {
       const out = [0, 1, 2, 3, 4].map(() => ({ p: [], u: [], c: [], i: [] }));   // 0 pevné, 1 průhledné, 2 kytky, 3 svítící, 4 svítící kytky
       const e = .002;
@@ -1340,17 +1360,21 @@ export default {
         const pr = !!def.pruhl, o = out[pr ? 1 : def.sviti ? 3 : 0];
         for (const f of STENY) {
           const sous = get(x + f.d[0], y + f.d[1], z + f.d[2]);
-          const ukaz = pr ? (!sous || (sous !== id && pruhledny(sous))) : pruhledny(sous);
+          const ukaz = pr ? (!sous || (sous !== id && pruhledny(sous))) : pruhledny(sous);   // za kulatým kmenem je vidět
           const vys = def.vyska ?? 1;
           if (!ukaz && !(vys < 1 && f.d[1] === 1)) continue;          // vršek nižšího bloku je vidět vždy
           const t = def.t[f.k], n = o.p.length / 3, st = f.s * f.s * (def.sviti ? 1 : jasV(x + f.d[0], y + f.d[1], z + f.d[2]));   // stín a světlo
           const nizsi = id === VODA && get(x, y + 1, z) !== VODA;
+          const ao = [];
           for (const [px, py, pz, ux, uy] of f.c) {
             o.p.push(x + px, y + (py ? (nizsi ? .88 : vys) : 0), z + pz);
             o.u.push(...uv(t, ux, uy));
-            o.c.push(st, st, st);
+            const a = pr || def.sviti ? 1 : AO[aoVrchol(x, y, z, f, px, py, pz)];
+            ao.push(a);
+            o.c.push(st * a, st * a, st * a);
           }
-          o.i.push(n, n + 1, n + 2, n + 2, n + 1, n + 3);
+          if (ao[0] + ao[3] < ao[1] + ao[2]) o.i.push(n, n + 1, n + 3, n, n + 3, n + 2);   // úhlopříčka podle stínu, ať roh nebliká
+          else o.i.push(n, n + 1, n + 2, n + 2, n + 1, n + 3);
         }
       }
       const slot = kusy[cx + cz * NCX] || (kusy[cx + cz * NCX] = [null, null, null, null, null]);
@@ -2651,6 +2675,12 @@ export default {
       if (jeKmen(h.id)) pocitej('kmen');
       if (h.id === BALVAN && hra === 'preziti') ukazZpravu('Páka balvan odvalila! Rameno páky je 4× delší než k podpěře, tak stačila čtvrtinová síla (F₁ · r₁ = F₂ · r₂).', true);
       if ([UHLI_RUDA, ZELEZO_RUDA, MED_RUDA, CIN_RUDA].includes(h.id)) pocitej('ruda');
+      if (NASTROJE[drzim()]?.druh === 'lopata' && [TRAVA, HLINA, SNIH_TRAVA, POLE, ZELEZITA_PUDA, MEDENKA, UHELNY_VYCHOZ].includes(h.id) && !get(h.x, h.y + 1, h.z) && !(mokro && h.y <= MORE)) {
+        nastavBlok(h.x, h.y, h.z, HLINA_PUL);            // lopata bere hlínu po vrstvách: nejdřív horní půlku (drážka, svah, schod)
+        zkontrolujVodu(h.x, h.y, h.z);
+        if (!statek.vrstvy) { statek.vrstvy = 1; ukazZpravu('Lopatou ubíráš hlínu po vrstvách – nejdřív půl bloku. Vykopej dvě vrstvy a do drážky může natéct voda.', true); }
+        return;
+      }
       nastavBlok(h.x, h.y, h.z, (jeLed(h.id) && get(h.x, h.y - 1, h.z) === VODA) || (mokro && h.y <= MORE) ? VODA : A);   // pod ledem je voda
       zkontrolujOkoli(h.x, h.y, h.z); zkontrolujVodu(h.x, h.y, h.z);          // co tam stálo, může spadnout; voda může vtéct
       // co stálo na vytěženém bloku (kytka, pochodeň, sníh, koleje, cedule, obilí, ohniště), nevisí ve vzduchu: spadne jako věc
@@ -3755,6 +3785,21 @@ export default {
       return t;
     };
     let prsi = false;
+    // duha: po dešti, když svítí slunce – stojíš zády ke slunci a kapky lámou světlo na barvy
+    let duha = null, duhaDo = 0;
+    function ukazDuhu() {
+      if (duha) { mapa.remove(duha); duha.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); }
+      duha = new THREE.Group();
+      ['#ff3b30', '#ff9500', '#ffd60a', '#34c759', '#0a84ff', '#5e5ce6', '#bf5af2'].forEach((c, i) => {
+        const m = new THREE.Mesh(new THREE.TorusGeometry(70 - i * 1.6, 0.8, 4, 48, Math.PI), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.35, depthWrite: false, fog: false }));
+        duha.add(m);
+      });
+      const sx = slunce.position.x, sz = slunce.position.z, d = Math.hypot(sx, sz) || 1;
+      duha.position.set(H.pos.x - sx / d * 110, 0, H.pos.z - sz / d * 110);      // naproti slunci
+      duha.rotation.y = Math.atan2(sx, sz);
+      mapa.add(duha); duhaDo = cas + 45;
+      ukazZpravu('Duha! Je vždycky naproti slunci. Kapky deště lámou sluneční světlo a rozloží ho na barvy – jako hranol.', true);
+    }
     let silaSnehu = 0, silaVanice = 0, varovanoUsek = -1, posledniPocasi = '', dalsiPocasi = 0, dalsiPadani = 0, dalsiMraz = 0, dalsiVitr = 0;
     // vločky: body kolem hráče (souřadnice světa); dopadnou na nejvyšší blok sloupce, takže střecha je zastaví
     const VLOCEK = 2400;
@@ -3807,7 +3852,9 @@ export default {
         }
       }
       const typ = posledniPocasi || 'jasno';
+      const prselo = prsi;
       prsi = typ === 'dest' || typ === 'bourka';
+      if (prselo && !prsi && !jeNoc() && rezim === 'uvnitr') ukazDuhu();
       silaSnehu += ((typ === 'jasno' ? 0 : 1) - silaSnehu) * Math.min(1, dt * 0.25);
       silaVanice += ((typ === 'vanice' ? 1 : 0) - silaVanice) * Math.min(1, dt * 0.25);
       // 2) vločky
@@ -3840,6 +3887,12 @@ export default {
       if (uvnitrSveta && scene.fog) {
         const sn = silaSnehu, v = silaVanice;
         scene.fog.near = 22 - 8 * sn - 11 * v; scene.fog.far = 56 - 16 * sn - 26 * v;
+        const rano = Math.max(0, 1 - Math.abs((((denCas + 0.5) % 1) - 0.5) - 0.02) / 0.09), udoli = Math.max(0, Math.min(1, (17 - H.pos.y) / 6));
+        const ml = rano * udoli * (0.5 + 0.5 * Math.max(blato, prsi ? 1 : 0.4));   // ráno v údolí: studený vlhký vzduch → mlha
+        if (ml > 0.05) {
+          scene.fog.near *= 1 - 0.85 * ml; scene.fog.far *= 1 - 0.65 * ml;
+          if (ml > 0.4 && !statek.mlha) { statek.mlha = 1; ukazZpravu('Ranní mlha v údolí: v noci studený vzduch stéká dolů a vodní pára v něm zkondenzuje na drobné kapičky. Na kopci je jasno.', true); }
+        }
         sedaTed.copy(SEDA).multiplyScalar(Math.max(0.2, posledniJas));
         scene.background.lerp(sedaTed, 0.45 * sn + 0.4 * v);
         scene.fog.color.copy(scene.background);
@@ -4002,6 +4055,11 @@ export default {
         if (vuz ? zasnezeno : !zasnezeno) k *= vuz ? 0.75 : 0.6;   // sáně jedou po sněhu, vůz po zemi (ve sněhu vázne)
       }
       if (silaVanice > 0.3 && !vPristresku) k *= 1 - 0.25 * silaVanice;
+      if (blato > 0.2 && [HLINA, HLINA_PUL, POLE].includes(pod) && !jeSnih(uNohou)) {        // rozbahněná hlína
+        k *= 1 - 0.4 * blato;
+        if (tahnuSane() && truhly.get(tahnu)?._sane?.druh === VUZ) k *= 0.6;               // vůz se v blátě boří
+        if (!statek.blato && blato > 0.5) { statek.blato = 1; ukazZpravu('Po dešti je hlína rozbahněná – boříš se a jde se pomalu. Po trávě nebo dlážděné cestě to jde líp.', true); }
+      }
       return k;
     }
     function aktualizujSane(dt) {
@@ -4964,6 +5022,10 @@ export default {
         if (!cil || y > cil[1]) cil = [x, y, z];
       }
       if (!cil) return;
+      // hromosvod do 8 bloků přitáhne blesk a svede ho bezpečně do země
+      let svod = null;
+      for (let dz = -8; dz <= 8 && !svod; dz++) for (let dx = -8; dx <= 8; dx++) { const X = cil[0] + dx, Z = cil[2] + dz, Y = vrchSloupce(X, Z) - 1; if (get(X, Y, Z) === HROMOSVOD) { svod = [X, Y, Z]; break; } }
+      if (svod) cil = svod;
       const [x, y, z] = cil, body = [];
       let bx = x + 0.5, bz = z + 0.5;
       for (let yy = y + 40; yy > y + 1; yy -= 4) { body.push(new THREE.Vector3(bx, yy, bz)); bx += (Math.random() - 0.5) * 1.6; bz += (Math.random() - 0.5) * 1.6; }
@@ -4977,6 +5039,7 @@ export default {
       if (pocetBlesku > 1 && pocetBlesku <= 6) ukazZpravu('Blesk! Hrom přišel za ' + (d * 60 / 340).toFixed(1).replace('.', ',') + ' s → bouřka je asi ' + (d * 60 / 1000).toFixed(1).replace('.', ',') + ' km daleko (zvuk letí 340 m/s, 3 s ≈ 1 km).', false);
       if (pocetBlesku === 1) ukazZpravu('Bouřka! Blesk uhodí do nejvyššího místa – neschovávej se pod osamělý strom. Počítej sekundy mezi bleskem a hromem: 3 s ≈ 1 km.', false);
       const ridim = !sit?.jeOnline() || sit.jsemPestitel();
+      if (svod) { if (d < 40 && !statek.svod) { statek.svod = 1; ukazZpravu('Blesk uhodil do hromosvodu a kovový drát ho svedl do země – dům je v bezpečí. Kov dobře vede elektřinu.', true); } return; }
       if (ridim && HORLAVE(get(x, y, z)) && pravidla().pozar > 0 && !sit?.bezPozaru?.()) { zapalBlok(x, y, z); if (d < 30) ukazZpravu('Blesk zapálil strom! Oheň se může šířit.', false); }
       if (d < 2.5 && !vPristresku && maxZivotu()) zran(3, 'Zasáhl tě blesk! Při bouřce se schovej do domu, ne pod strom.');
     }
@@ -5235,6 +5298,42 @@ export default {
         }
       }
     }
+    // bláto: v dešti hlína nasákne, pak pomalu schne (v teple rychleji)
+    let blato = 0;
+    function aktualizujBlato(dt) {
+      blato = prsi && silaSnehu < 0.4 ? Math.min(1, blato + dt / 90) : Math.max(0, blato - dt / (teplotaVenku() > 15 ? 120 : 400));
+    }
+    // laviny: na strmém svahu s hlubokým sněhem se může sníh utrhnout a sjet dolů (víc v oblevě)
+    let dalsiLavina = 0;
+    function laviny() {
+      if (cas < dalsiLavina || !ridimSvet() || rezim !== 'uvnitr') return;
+      dalsiLavina = cas + 3;
+      const x0 = Math.floor(H.pos.x + (Math.random() * 2 - 1) * 30), z0 = Math.floor(H.pos.z + (Math.random() * 2 - 1) * 30);
+      if (!uvnitr(x0, 0, z0)) return;
+      const y0 = vrchSloupce(x0, z0) - 1;
+      if (get(x0, y0, z0) !== SNIH_VRSTVA3 || y0 < 18) return;
+      const strmy = [[3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [-2, -2], [2, -2], [-2, 2]].some(([dx, dz]) => vrchSloupce(x0 + dx, z0 + dz) <= y0 - 2);   // sklon nad 30°
+      if (!strmy || Math.random() > (teplotaVenku() > 0 ? 0.5 : 0.15)) return;
+      let x = x0, z = z0, y = y0, nabrano = 0, zasah = false;
+      const cesta = [];
+      for (let krok = 0; krok < 16; krok++) {
+        for (let r = 0; r < 3; r++) { const id = get(x, y, z); if (jeSnih(id) || id === SNIH_BLOK) { nastavBlok(x, y, z, A); nabrano++; y--; } else break; }
+        cesta.push([x, z]);
+        if (Math.hypot(x + 0.5 - H.pos.x, z + 0.5 - H.pos.z) < 2.5 && Math.abs(vrchSloupce(x, z) - H.pos.y) < 3) zasah = true;
+        let nej = null;
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const h2 = vrchSloupce(x + dx, z + dz); if (h2 <= vrchSloupce(x, z) && (!nej || h2 < nej[2])) nej = [x + dx, z + dz, h2]; }
+        if (!nej || !uvnitr(nej[0], 0, nej[1])) break;
+        x = nej[0]; z = nej[1]; y = vrchSloupce(x, z) - 1;
+        if (nej[2] >= vrchSloupce(cesta[cesta.length - 1][0], cesta[cesta.length - 1][1]) && krok > 4) break;   // dojela na rovinu
+      }
+      // sníh se nahrne na konci laviny
+      for (let i = 0; i < Math.min(nabrano, 12); i++) { const [cx, cz] = cesta[cesta.length - 1 - (i % Math.min(3, cesta.length))]; const h2 = vrchSloupce(cx, cz); if (h2 < NY - 1) nastavBlok(cx, h2, cz, SNIH_BLOK); }
+      if (Math.hypot(x0 - H.pos.x, z0 - H.pos.z) < 40) {
+        zvuky.hrom?.();
+        if (zasah && hra === 'preziti') zran(3, 'Strhla tě lavina!');
+        if (!statek.lavina || zasah) { statek.lavina = 1; ukazZpravu('Lavina! Na strmém svahu se utrhl těžký sníh a sjel dolů. Laviny hrozí hlavně při oblevě a na svazích bez lesa.', false); }
+      }
+    }
     // eroze půdy: déšť splachuje holou hlínu a písek ze svahu dolů; tráva a stromy půdu drží kořeny
     let dalsiSplach = 0;
     function erozePudy() {
@@ -5396,7 +5495,12 @@ export default {
     }
     const prilohyHud = () => {
       const t = [];
-      if (pocet(KOMPAS) > 0 && rezim === 'uvnitr') t.push('🧭 ' + smerKompasu() + ' · vítr ' + nazevVetru());
+      if (pocet(KOMPAS) > 0 && rezim === 'uvnitr') {
+        let zelezo = false; const px = Math.floor(H.pos.x), py = Math.floor(H.pos.y), pz = Math.floor(H.pos.z);
+        for (let dy = -3; dy <= 2 && !zelezo; dy++) for (let dz = -3; dz <= 3 && !zelezo; dz++) for (let dx = -3; dx <= 3; dx++) { const id = get(px + dx, py + dy, pz + dz); if (id === ZELEZO_RUDA || id === ZELEZITA_PUDA || id === KOVADLINA || id === KOLEJ) { zelezo = true; break; } }
+        t.push('🧭 ' + (zelezo ? SMER_POHLEDU[Math.floor(cas * 3) % 8] + ' ⚠ ruší železo' : smerKompasu()) + ' · vítr ' + nazevVetru());
+        if (zelezo && !statek.kompasZelezo) { statek.kompasZelezo = 1; ukazZpravu('Střelka kompasu se točí! Blízko je železo – ruší magnetické pole. Tak se dřív hledala ložiska železné rudy.', true); }
+      }
       if (drzim() === TEPLOMER && rezim === 'uvnitr') t.push('🌡 ' + teplotaMista(h0) + ' °C');
       if (dech < 15 && rezim === 'uvnitr') t.push('🫧 dech ' + Math.max(0, Math.ceil(dech)));
       if (vahaBatohu() > NOSNOST * 0.8) t.push('⚖ ' + Math.round(vahaBatohu()) + ' kg');
@@ -5754,7 +5858,8 @@ export default {
         aktualizujVitr();
         aktualizujDech(dt);
         hybnostSani(dt);
-        aktualizujPrameny(); erozePudy();
+        aktualizujPrameny(); erozePudy(); aktualizujBlato(dt); laviny();
+        if (duha && cas > duhaDo) { mapa.remove(duha); duha.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); duha = null; }
         aktualizujPrekryv();
         aktualizujSane(dt);
         dokonciRychlouVyrobu();
@@ -5887,6 +5992,8 @@ export default {
       },
 
       zrus() {
+        for (const e of skryteNapovedy) e.style.display = '';
+        if (napoveda) { delete napoveda.dataset.kostkov; for (const k of ['background', 'boxShadow', 'border', 'padding']) napoveda.style[k] = ''; }
         konec = true;
         zavritDilnu?.();
         el.removeEventListener('pointerdown', priDolu);
