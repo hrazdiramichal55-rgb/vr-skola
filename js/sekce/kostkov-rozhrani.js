@@ -119,7 +119,7 @@ export function vytvorRozhrani(api) {
     ukol.textContent = s.text;
     ukol.className = 'kr-ukol ' + (s.textTrida || '');
     // okno se překreslí jen při změně věcí, ne kvůli hodinám nebo úkolu
-    const klicOkna = JSON.stringify([s.lista, s.vBatohu, s.pocty, s.vybranySlot, api.polozkyBatohu(), s.tvoreni, s.zvukText]);
+    const klicOkna = JSON.stringify([s.lista, s.vBatohu, s.pocty, s.nasobe, s.vybranySlot, api.polozkyBatohu(), s.tvoreni, s.zvukText]);
     if (stanice && klicOkna !== posledniOkno) { posledniOkno = klicOkna; vykresliOkno(); }
   }
   function ukazNazev(t) {
@@ -213,7 +213,21 @@ export function vytvorRozhrani(api) {
       kos.ondrop = (e) => { e.preventDefault(); e.stopPropagation(); api.vyhod(+e.dataTransfer.getData('text/plain')); posledni = ''; vykresliOkno(); };
       const tipB = document.createElement('div'); tipB.className = 'kr-tip';
       tipB.textContent = 'Přetáhni věc myší mezi rukou a batohem. Klik na věc v batohu ji prohodí s vybraným místem v ruce. Věc vyhodíš přetažením do koše nebo ven z okna. Na jedno místo se vejde 16 kusů (jídlo 8, nástroj 1).';
-      vlevo.append(h3r, ruka, h3b2, bat, kos, tipB);
+      // na sobě: hlava, tělo, nohy, záda (přetáhni sem oblečení; klik = svléct)
+      const h3s = document.createElement('h3'); h3s.textContent = 'Na sobě (přetáhni sem oblečení)';
+      const sobe = document.createElement('div'); sobe.className = 'kr-mala';
+      for (const { m, n, id } of s.nasobe) {
+        const el = document.createElement('div'); el.className = 'kr-slot';
+        el.innerHTML = `<span class="n">${n}</span><img alt=""><span class="c"></span>`;
+        naplnSlot(el, id, 0); el.style.width = el.style.height = '52px';
+        el.title = id ? api.nazev(id) + ' – klikni a svlékneš' : n + ': nic';
+        el.ondragover = (e) => { e.preventDefault(); el.classList.add('cil'); };
+        el.ondragleave = () => el.classList.remove('cil');
+        el.ondrop = (e) => { e.preventDefault(); e.stopPropagation(); api.oblecZMista(+e.dataTransfer.getData('text/plain')); posledni = ''; vykresliOkno(); };
+        el.onclick = () => { if (id) { api.svlec(m); posledni = ''; vykresliOkno(); } };
+        sobe.append(el);
+      }
+      vlevo.append(h3r, ruka, h3b2, bat, h3s, sobe, kos, tipB);
       // přetažení ven z okna = vyhodit
       okno.ondragover = (e) => e.preventDefault();
       okno.ondrop = (e) => { if (e.target !== okno) return; e.preventDefault(); api.vyhod(+e.dataTransfer.getData('text/plain')); posledni = ''; vykresliOkno(); };
