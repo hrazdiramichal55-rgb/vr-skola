@@ -51,7 +51,7 @@ import { ukazUkoly } from './kostkov-ukoly.js';
 const NX = VELIKOST_SVETA, NZ = VELIKOST_SVETA, NY = 40, CH = 16, NCX = NX / CH, NCZ = NZ / CH, MORE = 9;
 const KLIC = 'vr-skola-kostkov-v1';
 const VERZE_PREZITI = 2;
-const VERZE_HRY = '2.7 · 28. 11. 2026';   // zvyšovat při každém nahrání na web (je vidět v Nastavení a u stolu)   // 2 = Přežití od doby ledové; starší uložené hry začnou Přežití znovu (stavby zůstanou)
+const VERZE_HRY = '2.8 · 28. 11. 2026';   // zvyšovat při každém nahrání na web (je vidět v Nastavení a u stolu)   // 2 = Přežití od doby ledové; starší uložené hry začnou Přežití znovu (stavby zůstanou)
 const PLOCHA = NX * NZ / 4096;                             // kolikrát je svět větší než původní 64 × 64
 const STUL = { y: 0.78, z: -0.9, meritko: 1.2 / NX };   // stůl se světem širokým 1,2 m
 const OTOCENI = Math.PI / 6;                               // gravitaci, skok a rychlost nastavují děti v Dílně (Pravidla)
@@ -1490,7 +1490,7 @@ export default {
     const W = new Map();                 // idx → litry
     const wAktivni = new Set(), wSpici = new Set(), wZmeny = new Set(), wKusyPrestavet = new Set();
     const wKus = new Map();              // kousek → Set idx (kreslení)
-    const MIN_VRSTVA = 3, MAX_BUNEK = 9000, HLADINA_ZDROJE = 0.88;
+    const MIN_VRSTVA = 3, MAX_BUNEK = 3500, HLADINA_ZDROJE = 0.88;
     const S4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
     const idxXYZ = (i) => { const x = i % NX, r = (i - x) / NX, z = r % NZ; return [x, (r - z) / NZ, z]; };
     const kusVody = (x, z) => Math.floor(x / CH) + Math.floor(z / CH) * NCX;
@@ -5520,25 +5520,30 @@ export default {
     function nastavW(x, y, z, l, zeSite = false) {
       const i = idx(x, y, z), byl = W.get(i) || 0;
       l = Math.max(0, Math.min(100, l));
-      if (Math.abs(l - byl) < 0.001) return;
+      if (Math.abs(l - byl) < 0.02 && l > 0.05) return;
       const ki = kusVody(x, z);
       if (l < 0.05) { W.delete(i); wKus.get(ki)?.delete(i); }
       else { W.set(i, l); let s2 = wKus.get(ki); if (!s2) wKus.set(ki, s2 = new Set()); s2.add(i); }
       if (!zeSite && (Math.round(l) !== Math.round(byl) || l < 0.05 || byl < 0.05)) wZmeny.add(i);   // posílat jen znatelné změny
-      wKusyPrestavet.add(ki);
+      if (Math.round(l / 2) !== Math.round(byl / 2) || l < 0.05 || byl < 0.05) wKusyPrestavet.add(ki);   // překreslit jen viditelnou změnu
       if (zeSite) return;
       const id = get(x, y, z);
       if (jeSnih(id) && l > 1) { vodaMeni = true; nastavBlok(x, y, z, A); vodaMeni = false; }
-      if (!get(x, y, z) && l >= 99 && !tvarIdx.has(i)) { vodaMeni = true; nastavBlok(x, y, z, VODA); vodaMeni = false; }
-      else if (id === VODA && l < 90) { vodaMeni = true; nastavBlok(x, y, z, A); vodaMeni = false; }
+      if (!get(x, y, z) && l >= 99 && !tvarIdx.has(i)) prepniVodniBlok(x, y, z, VODA);
+      else if (id === VODA && l < 60) prepniVodniBlok(x, y, z, A);
+    }
+    // plná buňka ↔ vodní blok: nic se nepřekresluje ani nepřepočítává světlo (vodu kreslí vodní mesh, voda světlo nestíní)
+    function prepniVodniBlok(x, y, z, id) {
+      setRaw(x, y, z, id); zmeny.set(x + ',' + y + ',' + z, id); sit?.posliBlok(x, y, z, id);
     }
     let dalsiKrokVody = 0, dalsiProbuzeni = 0, dalsiUlozeniVody = 0, dalsiPrestavbaVody = 0, dalsiPramen = 0, dalsiVsak = 0, dalsiDest = 0;
     function krokVody() {
       const seznam = [...wAktivni].sort((a, b) => a - b);     // nižší buňky dřív (idx roste s výškou)
       wAktivni.clear();
       let n = 0, plno = W.size > MAX_BUNEK;
+      const t0 = performance.now();
       for (const i of seznam) {
-        if (++n > 1800) { wAktivni.add(i); continue; }
+        if (++n > 1200 || (n % 64 === 0 && performance.now() - t0 > 3)) { wAktivni.add(i); continue; }   // nejvýš ~3 ms za krok
         const [x, y, z] = idxXYZ(i);
         if (Math.abs(x - H.pos.x) > 60 || Math.abs(z - H.pos.z) > 60) { if (W.has(i)) wSpici.add(i); continue; }
         const cap = kapacitaVody(x, y, z);
@@ -5584,7 +5589,8 @@ export default {
             }
           }
         }
-        if (Math.abs(l - l0) > 0.001) { nastavW(x, y, z, l); aktivujVodu(x, y, z); }
+        if (Math.abs(l - l0) > 0.05) { nastavW(x, y, z, l); aktivujVodu(x, y, z); }
+        else if (l !== l0) nastavW(x, y, z, l);
       }
     }
     // tající sníh, déšť, prameny, vsakování a odpar
@@ -5605,11 +5611,12 @@ export default {
           const x = Math.floor(H.pos.x + (Math.random() * 2 - 1) * 24), z = Math.floor(H.pos.z + (Math.random() * 2 - 1) * 24);
           if (!uvnitr(x, 0, z)) continue;
           const y = vrchSloupce(x, z); if (y >= NY || get(x, y - 1, z) === VODA || LISTOVE.has(get(x, y - 1, z))) continue;
+          if (W.size > 1500 || (MEKKE.has(get(x, y - 1, z)) && !W.has(idx(x, y, z)))) continue;   // do půdy se déšť vsákne, louže jen na skále a v jamkách s vodou
           pridejVodu(x, y, z, 1.5);
         }
       }
       if (cas > dalsiVsak) {                                     // vsakování do měkké půdy, odpar v horku
-        dalsiVsak = cas + 1;
+        dalsiVsak = cas + 4;
         const horko = teplotaVenku() > 15 && !jeNoc() && !prsi;
         let n = 0;
         for (const [i, l] of W) {
@@ -5617,10 +5624,11 @@ export default {
           const [x, y, z] = idxXYZ(i);
           if (Math.abs(x - H.pos.x) > 60 || Math.abs(z - H.pos.z) > 60) continue;
           const pod = get(x, y - 1, z), id = get(x, y, z);
-          let ub = pod === PISEK ? 0.8 : MEKKE.has(pod) ? 0.15 : 0;
-          if (horko && id !== VODA && l < 30) ub += 0.08;
+          let ub = (pod === PISEK ? 0.8 : MEKKE.has(pod) ? 0.15 : 0) * 4;
+          if (horko && id !== VODA && l < 30) ub += 0.3;
+          if (l < MIN_VRSTVA && !ub) ub = 0.2;                     // tenká louže časem zmizí
           if (ub > 0) {
-            nastavW(x, y, z, l - ub); aktivujVodu(x, y, z);
+            nastavW(x, y, z, l - ub); if (Math.floor((l - ub) / 5) !== Math.floor(l / 5)) aktivujVodu(x, y, z);
             if (pod === PISEK && !statek.vsak && Math.hypot(x - H.pos.x, z - H.pos.z) < 16) { statek.vsak = 1; ukazZpravu('Voda se vsakuje do země. Písek propustí vodu rychle, hlína pomalu a skálou neprojde – tak vzniká podzemní voda a prameny.', true); }
           }
         }
@@ -5696,8 +5704,8 @@ export default {
       if (rezim !== 'uvnitr') return;
       if (ridimSvet() && cas > dalsiKrokVody) { dalsiKrokVody = cas + 0.12; krokVody(); }
       if (cas > dalsiPrestavbaVody && wKusyPrestavet.size) {
-        dalsiPrestavbaVody = cas + 0.15;
-        let n = 0; for (const ki of wKusyPrestavet) { if (++n > 6) break; wKusyPrestavet.delete(ki); prestavVoduKusu(ki); }
+        dalsiPrestavbaVody = cas + 0.25;
+        let n = 0; for (const ki of wKusyPrestavet) { if (++n > 3) break; wKusyPrestavet.delete(ki); prestavVoduKusu(ki); }
       }
       if (cas > dalsiUlozeniVody && wZmeny.size) { dalsiUlozeniVody = cas + 2; ulozVodu(false); }
     }
