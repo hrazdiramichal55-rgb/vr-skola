@@ -51,7 +51,7 @@ import { ukazUkoly } from './kostkov-ukoly.js';
 const NX = VELIKOST_SVETA, NZ = VELIKOST_SVETA, NY = 40, CH = 16, NCX = NX / CH, NCZ = NZ / CH, MORE = 9;
 const KLIC = 'vr-skola-kostkov-v1';
 const VERZE_PREZITI = 2;
-const VERZE_HRY = '2.6 · 28. 11. 2026';   // zvyšovat při každém nahrání na web (je vidět v Nastavení a u stolu)   // 2 = Přežití od doby ledové; starší uložené hry začnou Přežití znovu (stavby zůstanou)
+const VERZE_HRY = '2.7 · 28. 11. 2026';   // zvyšovat při každém nahrání na web (je vidět v Nastavení a u stolu)   // 2 = Přežití od doby ledové; starší uložené hry začnou Přežití znovu (stavby zůstanou)
 const PLOCHA = NX * NZ / 4096;                             // kolikrát je svět větší než původní 64 × 64
 const STUL = { y: 0.78, z: -0.9, meritko: 1.2 / NX };   // stůl se světem širokým 1,2 m
 const OTOCENI = Math.PI / 6;                               // gravitaci, skok a rychlost nastavují děti v Dílně (Pravidla)
@@ -2159,6 +2159,9 @@ export default {
     // Výroba v Přežití: věc se nejdřív složí podle výkresu (nebo se seřadí postup) a poprvé
     // se odpoví na otázku (kostkov-vyroba.js). Kdo ji jednou složil, umí ji a dál ji vyrábí rychle.
     let vyrabim = null;                                    // rychlá výroba: { r, hotovo }
+    // skládá se jen u důležitých věcí (nástroje, stanice, vozidla, přístroje); ostatní se vyrobí rovnou
+    const DULEZITE = new Set([TRUHLARNA, PEC, VYSOKA_PEC, KOVADLINA, VODNI_KOLO, MLYN, OHNISTE, SPALEK, KOZLIK, TRZISTE, SANE, VUZ, VOR, CLUN, LOKOMOTIVA, AUTO, UDICE, BRUSLE, KOMPAS, TEPLOMER, HROMOSVOD, KLADKA]);
+    const skladaSe = (r) => !!(NASTROJE[r.dava[0]] || r.kovani || DULEZITE.has(r.dava[0]));
     function vyrob(r, naStanici = false) {
       if ((NASTROJE[r.dava[0]] || JEDINE.has(r.dava[0])) && pocet(r.dava[0])) return;
       if (!znamRecept(r)) { ukazZpravu('Tohle ještě neumíš. Nejdřív objev: ' + OBJEVY[r.objev].n + '.', false); return; }
@@ -2166,7 +2169,7 @@ export default {
       if (!maSuroviny(r)) { ukazZpravu('Na ' + r.n.toLowerCase() + ' ti chybí suroviny' + (r.nastroj && !maNastroj(r.nastroj) ? ' (potřebuješ sekeru)' : r.nutne?.some((id) => !maNutne(id)) ? ' nebo nástroj' : '') + '.', false); return; }
       if (hra !== 'preziti') { dokonciVyrobu(r); return; }
       if (vyrabim) { ukazZpravu('Ještě vyrábíš: ' + vyrabim.r.n.toLowerCase() + '…', false); return; }
-      if ((umim[r.n] || 0) >= 1) {                          // už to umím (jednou složeno a otázka zodpovězena): chvíli to trvá a je hotovo
+      if ((umim[r.n] || 0) >= 1 || !skladaSe(r)) {          // už to umím, nebo je to obyčejná věc: chvíli to trvá a je hotovo
         const doba = (r.kde === 'pec' || r.kde === 'vysokapec' ? 4 : r.kde === 'ruka' ? 1.5 : 2.5) * (remeslo() === 'kovar' && r.kde === 'kovadlina' ? 0.5 : 1);
         vyrabim = { r, hotovo: cas + doba };
         ukazZpravu('Vyrábím: ' + r.n + '…', true); zvuky.klik?.();
@@ -2195,7 +2198,7 @@ export default {
         const [nazev, rada] = MISTO_NASTROJE[id] || [nazevPredmetu(id).toLowerCase(), 'Potřebuješ jiný nástroj.'];
         nastroje.push({ nazev, prijme: (x) => x === id || (id === PILA && x === OCEL_PILA), rada });
       }
-      return { nazev: r.n, tvar: d.postup ? null : tvar, dily, postup: d.postup || null, nastroje, otazka: !umim[r.n] && d.otazka ? d.otazka : null,
+      return { nazev: r.n, tvar: d.postup ? null : tvar, dily, postup: d.postup || null, nastroje, otazka: null,                                      // otázky při výrobě už nejsou
         kovani: r.kovani ? (remeslo() === 'kovar' ? 3 : r.kovani) : 0 };
     }
     function otevriSestavu(r) {
@@ -2212,7 +2215,7 @@ export default {
           if (!maSuroviny(r)) { ukazZpravu('Výroba se nepovedla – chybí suroviny.', false); return; }
           umim[r.n] = (umim[r.n] || 0) + 1;
           dokonciVyrobu(r);
-          if (umim[r.n] === 1) setTimeout(() => ukazZpravu('Teď to umíš! ' + r.n + ' příště vyrobíš rychle, bez skládání a bez otázky.', true), 1800);
+          if (umim[r.n] === 1) setTimeout(() => ukazZpravu('Teď to umíš! ' + r.n + ' příště vyrobíš rychle, bez skládání.', true), 1800);
         },
       };
       const ukol = ukolVyroby(r);
@@ -3355,7 +3358,7 @@ export default {
       recepty: (kde) => RECEPTY
         .filter((r) => znamRecept(r) && (kde === 'batoh' ? r.kde === 'ruka' : kde === 'truhlarna' ? (r.kde === 'ruka' || r.kde === 'truhlarna') : r.kde === kde))
         .map((r) => ({ r, lze: maSuroviny(r), uzMa: !!(NASTROJE[r.dava[0]] || JEDINE.has(r.dava[0])) && pocet(r.dava[0]) > 0,
-          popis: r.potreba.map(([id, k]) => k + ' ' + slovo(id, k)).join(' + ') + popisNastroju(r) + ((umim[r.n] || 0) >= 1 ? ' · umíš ✓' : hra === 'preziti' ? ' · poprvé se skládá' : '') })),
+          popis: r.potreba.map(([id, k]) => k + ' ' + slovo(id, k)).join(' + ') + popisNastroju(r) + ((umim[r.n] || 0) >= 1 ? ' · umíš ✓' : hra === 'preziti' && skladaSe(r) ? ' · poprvé se skládá' : '') })),
       vyrob: (r) => { vyrob(r, true); aktualizujVyber(); },
       priradSlot: (i, id) => {
         const j = lista.indexOf(id);
