@@ -205,3 +205,19 @@ export function materialBloku(id, BL) {
   if (def.kytka) return 'trava';
   return ({ 1: 'trava', 2: 'trava', 3: 'kamen', 4: 'pisek', 5: 'drevo', 6: 'trava', 7: 'drevo', 8: 'kamen', 9: 'sklo', 11: 'kamen', 12: 'kamen', 13: 'kov', 14: 'kamen', 15: 'drevo', 16: 'drevo', 17: 'drevo' })[id] || 'kamen';
 }
+
+// vítr při sněžení a vánici: stálý šum, sila 0–1 (volá se 4× za sekundu)
+let vitrZisk = null, vitrFiltr = null;
+export function vitr(sila) {
+  if (!ctx) return;
+  if (!vitrZisk) {
+    if (sila < 0.01) return;
+    const zdroj = ctx.createBufferSource(); zdroj.buffer = sum; zdroj.loop = true;
+    vitrFiltr = ctx.createBiquadFilter(); vitrFiltr.type = 'bandpass'; vitrFiltr.Q.value = 0.7;
+    vitrZisk = ctx.createGain(); vitrZisk.gain.value = 0;
+    zdroj.connect(vitrFiltr); vitrFiltr.connect(vitrZisk); vitrZisk.connect(hlavni); zdroj.start();
+  }
+  const t = ctx.currentTime, s = zapnuto ? sila : 0;
+  vitrZisk.gain.setTargetAtTime(s * 0.22, t, 0.6);
+  vitrFiltr.frequency.setTargetAtTime(280 + s * 520 + Math.sin(t * 0.7) * 140 * s, t, 0.4);
+}

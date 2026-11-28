@@ -91,6 +91,7 @@ export function spravaSveta(kod) {
     rozhlas: (uid) => fb.set(r('stav/rozhlas'), uid || null),
     ztlumit: (uid, ano) => fb.set(r('stav/ztlumeni/' + uid), ano ? true : null),
     pozar: (ano) => fb.set(r('stav/bezPozaru'), !ano),
+    pocasi: (typ) => fb.set(r('stav/pocasi'), typ || null),        // 'jasno' | 'snezi' | 'vanice' | null = samo
     async tymy(ano, pocet = 4) {                      // zapne/vypne soutěž týmů; při zapnutí založí týmy, pokud nejsou
       if (ano) {
         const sn = await fb.get(r('tymy'));
@@ -534,9 +535,12 @@ export function vytvorSit(api) {
     r5.append(tl(st.tymy ? 'Vypnout soutěž týmů' : 'Zapnout soutěž týmů (4 týmy)', proved(() => s.tymy(!st.tymy), st.tymy ? 'Soutěž týmů je vypnutá.' : 'Týmy jsou zapnuté – žáci si vyberou tým.'), st.tymy ? 'zap' : ''));
     r5.append(tl(st.bezPozaru ? 'Povolit požáry' : 'Zakázat požáry', proved(() => s.pozar(!!st.bezPozaru), st.bezPozaru ? 'Oheň se zase šíří.' : 'Oheň se teď nešíří.'), st.bezPozaru ? 'zap' : ''));
     if (st.tymy) r5.append(tl('Nové kolo (smazat objevy týmů)', proved(async () => { if (confirm('Smazat všechny objevy týmů a začít soutěž znovu?')) await s.noveKolo(); }, 'Nové kolo začíná.')));
+    const r6 = el('div', '', 'ks-radek');
+    for (const [typ, text] of [[null, 'Počasí: samo'], ['jasno', 'Jasno'], ['snezi', 'Sněžení'], ['vanice', 'Vánice']])
+      r6.append(tl(text, proved(() => s.pocasi(typ), typ === 'vanice' ? 'Vánice! Žáci se musí schovat.' : 'Počasí nastaveno.'), (st.pocasi || null) === typ ? 'zap' : ''));
     const r4 = el('div', '', 'ks-radek');
     r4.append(tl('Mapa světa (K)', () => { zavriOkno(); api.otevriMapu?.(); }), tl('Létat (F)', () => { zavriOkno(); api.prepniLetani?.(); }));
-    u.append(r1, r2, r3, r5, r4);
+    u.append(r1, r2, r3, r5, r6, r4);
     const seznam = el('div', '', 'ks-seznam');
     for (const [uid, h] of hraci) {
       const ztl = !!st.ztlumeni?.[uid];
@@ -633,6 +637,8 @@ export function vytvorSit(api) {
     mujTymId: () => mujTym,
     clenuTymu: () => (mujTym ? Object.keys(tymy[mujTym].clenove || {}).length : 1),
     bezPozaru: () => !!svet?.stav?.bezPozaru,
+    pocasiUcitele: () => (['jasno', 'snezi', 'vanice'].includes(svet?.stav?.pocasi) ? svet.stav.pocasi : null),
+    mojeUid: () => uzivatel?.uid || null,
     // obilí ve společném světě roste u jednoho hráče: toho s nejmenším uid mezi připojenými
     jsemPestitel: () => !!svet && [uzivatel.uid, ...hraci.keys()].sort()[0] === uzivatel.uid,
     ulozHrace,

@@ -65,7 +65,7 @@ const CSS = `
 @media (max-width:760px){.kr-telo{grid-template-columns:1fr}.kr-slot{width:40px;height:40px}.kr-slot img{width:26px;height:26px}}
 `;
 
-const NAZVY_STANIC = { batoh: 'Batoh', truhlarna: 'Truhlárna', pec: 'Tavicí pec', ohniste: 'Ohniště', vysokapec: 'Vysoká pec', nastaveni: 'Nastavení' };
+const NAZVY_STANIC = { batoh: 'Batoh', truhlarna: 'Truhlárna', pec: 'Tavicí pec', ohniste: 'Ohniště', vysokapec: 'Vysoká pec', spalek: 'Štípací špalek', kozlik: 'Pilařský kozlík', nastaveni: 'Nastavení' };
 
 export function vytvorRozhrani(api) {
   const root = document.createElement('div');

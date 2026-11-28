@@ -24,10 +24,11 @@ const CSS = `
 let styl = false;
 const el = (tag, text, trida) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (trida) e.className = trida; return e; };
 
-// api = { batoh(), truhla() → [{ id, n, nazev, ikona }], mista() → { batoh, truhla }, doTruhly(id), zTruhly(id), priZavreni() }
+// api = { nazev, popis, akce() → [{ text, pri }], batoh(), truhla() → [{ id, n, nazev, ikona }], mista() → { batoh, truhla },
+//         doTruhly(id), zTruhly(id), priZavreni() }   (stejné okno slouží i hranici dřeva a saním)
 export function ukazTruhlu(api) {
   if (!styl) { const st = document.createElement('style'); st.textContent = CSS; document.head.append(st); styl = true; }
-  const obal = el('div', null, 'kt'); obal.setAttribute('role', 'dialog'); obal.setAttribute('aria-label', 'Truhla');
+  const obal = el('div', null, 'kt'); obal.setAttribute('role', 'dialog'); obal.setAttribute('aria-label', api.nazev || 'Truhla');
   const okno = el('div', null, 'kt-okno'); obal.append(okno); document.body.append(obal);
   const zavri = () => { obal.remove(); window.removeEventListener('keydown', klavesy, true); api.priZavreni?.(); };
   const sloupec = (nadpis, veci, akce, prazdne) => {
@@ -47,12 +48,16 @@ export function ukazTruhlu(api) {
   function kresli() {
     okno.innerHTML = '';
     const m = api.mista();
-    okno.append(el('h2', 'Truhla'), el('p', 'Klikni na věc a přesune se na druhou stranu. Batoh má omezené místo – zásoby si ukládej sem.', 'kt-mala'));
+    const nazev = api.nazev || 'Truhla';
+    okno.append(el('h2', nazev), el('p', api.popis || 'Klikni na věc a přesune se na druhou stranu. Batoh má omezené místo – zásoby si ukládej sem.', 'kt-mala'));
     const s = el('div', null, 'kt-sloupce');
     s.append(sloupec('Batoh · ' + m.batoh + ' míst', api.batoh(), api.doTruhly, 'Batoh je prázdný.'),
-      sloupec('Truhla · ' + m.truhla + ' míst', api.truhla(), api.zTruhly, 'Truhla je prázdná.'));
+      sloupec(nazev + ' · ' + m.truhla + ' míst', api.truhla(), api.zTruhly, 'Je tu prázdno.'));
+    const dole = el('div'); dole.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap';
+    for (const a of api.akce?.() || []) { const b = el('button', a.text, 'kt-zavrit'); b.type = 'button'; b.onclick = () => { zavri(); a.pri(); }; dole.append(b); }
     const z = el('button', 'Zavřít (E)', 'kt-zavrit'); z.type = 'button'; z.onclick = zavri;
-    okno.append(s, z);
+    dole.append(z);
+    okno.append(s, dole);
   }
   const klavesy = (e) => { e.stopPropagation(); if (['Escape', 'e', 'E'].includes(e.key)) zavri(); };
   window.addEventListener('keydown', klavesy, true);

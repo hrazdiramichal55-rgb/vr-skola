@@ -17,7 +17,7 @@ export const OBJEVY = {
   pazourek: {
     n: 'Pazourek a kamenné nástroje', vek: 0, predmet: 'prirodopis',
     text: 'Pazourek je tvrdý kámen, který se dá štípat na ostré úlomky. Lidé z něj před tisíci lety dělali nože, sekery a hroty. I v jeskyních Moravského krasu se našly pazourkové nástroje pravěkých lovců.',
-    odemyka: 'kamenné nástroje (z ruky: pazourek + 2 klacky), truhlárna',
+    odemyka: 'kamenné nástroje (pazourek + 2 klacky), štípací špalek (polena na oheň a štípaná prkna), hranice dřeva, truhlárna',
     otazky: [
       { o: 'Proč se pazourek hodí na nástroje?', a: ['Je měkký jako hlína', 'Je tvrdý a štípe se na ostré hrany', 'Plave na vodě'], s: 1, v: 'Pazourek je velmi tvrdý a při štípání vznikají ostré hrany – proto řeže.' },
       { o: 'Kde se v Moravském krasu našly stopy pravěkých lidí?', a: ['V jeskyních', 'Na dně moře', 'Na Měsíci'], s: 0, v: 'Jeskyně jako Kůlna nebo Býčí skála chránily pravěké lovce a jejich nástroje se tam zachovaly.' },
@@ -52,6 +52,16 @@ export const OBJEVY = {
       { o: 'Proč kožešina hřeje?', a: ['Mezi chlupy je vzduch, který nepouští teplo ven', 'Kožešina sama vyrábí teplo', 'Kožešina svítí'], s: 0, v: 'Zadržený vzduch je dobrý izolant. Stejně hřeje peřina nebo bunda.' },
       { o: 'Která věc dobře izoluje (nepouští teplo)?', a: ['Vlna', 'Železná tyč', 'Hliníková lžíce'], s: 0, v: 'Kovy teplo dobře vedou, vlna a kožešina ho drží.' },
       { o: 'Z čeho pravěcí lidé dělali jehly?', a: ['Z kostí', 'Z plastu', 'Z papíru'], s: 0, v: 'Kostěná jehla s ouškem byl velký vynález – šlo s ní šít přiléhavé oblečení.' },
+    ],
+  },
+  zima: {
+    n: 'Život v zimě: led a sníh', vek: 0, predmet: 'fyzika',
+    text: 'Když je mráz pod 0 °C, voda zamrzá na led. Led je lehčí než voda, proto plave nahoře a jezero zamrzá od hladiny. Po hladkém ledu se klouže, protože tření je malé. Pravěcí lidé to využili: z kostí zvířat si vyřezali první brusle a náklady tahali po sněhu na saních se skluznicemi. Pozor na vánici – vítr a sníh tě rychle prochladí a sfouknou oheň pod širým nebem.',
+    odemyka: 'kostěné brusle (na ledu jsi rychlejší), sáně na vožení dřeva a zásob (táhneš je za sebou)',
+    otazky: [
+      { o: 'Při jaké teplotě zamrzá voda?', a: ['Při 0 °C', 'Při 100 °C', 'Při 50 °C'], s: 0, v: 'Voda mrzne při 0 °C a vře při 100 °C.' },
+      { o: 'Proč jezero zamrzá shora, a ne ode dna?', a: ['Led je lehčí než voda a plave nahoře', 'Dno je teplejší než slunce', 'Ryby led vynesou nahoru'], s: 0, v: 'Led má menší hustotu než voda, a tak plave. Pod ledem zůstane voda a ryby přežijí.' },
+      { o: 'Na čem se nejlépe klouže?', a: ['Na hladkém ledu', 'Na písku', 'Na trávě'], s: 0, v: 'Hladký led klade jen malé tření. Písek brzdí – proto se na náledí sype písek.' },
     ],
   },
   pristresek: {
@@ -98,7 +108,7 @@ export const OBJEVY = {
   bronz: {
     n: 'Bronz', vek: 2, predmet: 'matematika',
     text: 'Bronz je slitina – směs dvou kovů. Vznikne, když se roztavená měď smíchá s trochou cínu. Bronz je mnohem tvrdší než samotná měď. Skutečný bronz má asi 9 dílů mědi a 1 díl cínu, ve hře míchej 3 měďi a 1 cín.',
-    odemyka: 'tavení cínu, bronz, bronzové nástroje',
+    odemyka: 'tavení cínu, bronz, bronzové nástroje, bronzová pila a pilařský kozlík (z kmene 4 prkna)',
     otazky: [
       { o: 'Na 1 cín potřebuješ 3 mědi. Kolik mědi dáš na 4 cíny?', a: ['12', '7', '4'], s: 0, v: '3 × 4 = 12. Poměr 3 : 1 znamená, že mědi je vždy třikrát víc.' },
       { o: 'Co je slitina?', a: ['Směs roztavených kovů', 'Kámen z řeky', 'Druh dřeva'], s: 0, v: 'Slitina vznikne smícháním roztavených kovů – bronz je měď + cín.' },
@@ -118,7 +128,7 @@ export const OBJEVY = {
   ocel: {
     n: 'Ocel', vek: 3, predmet: 'fyzika',
     text: 'Ocel je železo s malým množstvím uhlíku. Je tvrdší a pružnější než železo. Kováři ji rozžhavili, tloukli kladivem a rychle ochladili ve vodě – tak byla ještě tvrdší. Z oceli jsou nástroje, mosty, kolejnice i auta.',
-    odemyka: 'ocel, ocelové nástroje',
+    odemyka: 'ocel, ocelové nástroje, ocelová pila (z kmene 6 prken)',
     otazky: [
       { o: 'Kovář dá rozžhavenou ocel do vody. Co se stane?', a: ['Rychle se ochladí a ztvrdne', 'Rozpustí se', 'Začne hořet'], s: 0, v: 'Rychlé ochlazení (kalení) udělá ocel tvrdší.' },
       { o: 'Proč se kov roztahuje, když ho zahřeješ?', a: ['Jeho částice se víc pohybují', 'Nasaje vodu', 'Vyroste jako rostlina'], s: 0, v: 'Teplem se částice víc rozkmitají a potřebují víc místa – proto mají koleje mezery.' },
