@@ -28,7 +28,7 @@ export const FIREBASE = {
   appId: '1:1070328484726:web:fea3ae27a28a3a7d90e057',
 };
 export const DOMENA = 'zsostrovum.cz';
-export const VELIKOST_SVETA = 256;
+export const VELIKOST_SVETA = 384;
 // týmy ve společném světě (soutěží, kdo dřív dojde dál v cestě věků); jména z Moravského krasu
 export const VYCHOZI_TYMY = [
   { n: 'Mamuti', barva: '#d8913a' }, { n: 'Netopýři', barva: '#8a6ad8' }, { n: 'Krápníky', barva: '#4ab8d8' },

@@ -161,7 +161,7 @@ export function vytvorRozhrani(api) {
       pridat('🗺 Mapa světa (K)', () => { zavri(); api.akce.mapa(); });
       if (!s.tvoreni) pridat('📋 Úkoly kmene (U) – rozdělte si je v týmu', () => { zavri(); api.akce.ukoly(); });
       if (!s.tvoreni) pridat('📖 Kniha vědomostí (B)', () => { zavri(); api.akce.kniha(); });
-      pridat('🎒 Batoh a výroba (E)', () => { otevri('batoh'); });
+      pridat('🎒 Batoh a výroba (Tab)', () => { otevri('batoh'); });
       pridat('👥 Hrát spolu', () => { zavri(); api.akce.hratSpolu(); });
       if (s.muzeLetat) pridat('🕊 Létat (F)', () => { zavri(); api.akce.letat(); });
       if (s.remeslo) pridat('🛠 Řemeslo: ' + s.remeslo + ' (klikni = další)', () => { api.akce.remeslo(); posledni = ''; setTimeout(() => vykresliOkno(), 0); });
@@ -180,7 +180,7 @@ export function vytvorRozhrani(api) {
       okno.append(panel);
       return;
     }
-    menu.append(h, tl('Nastavení (Esc)', () => otevri('nastaveni')), tl('Zavřít (E)', () => zavri(), 'hl'));
+    menu.append(h, tl('Nastavení (Esc)', () => otevri('nastaveni')), tl('Zavřít (Tab)', () => zavri(), 'hl'));
     panel.append(menu);
 
     const telo = document.createElement('div'); telo.className = 'kr-telo';
@@ -291,7 +291,7 @@ export function vytvorRozhrani(api) {
       const t = document.createElement('div'); t.className = 'kr-tip';
       t.textContent = {
         batoh: 'Vidíš jen to, co už umíš. Nové věci odemknou objevy (B = Kniha vědomostí). Stanice: truhlárna, ohniště, tavicí pec, vysoká pec – polož je a klikni na ně pravým tlačítkem.',
-        truhlarna: 'Prkna, klacky a kamenné nástroje si uděláš i v batohu (E).',
+        truhlarna: 'Prkna, klacky a kamenné nástroje si uděláš i v batohu (Tab).',
         ohniste: 'Na ohništi se peče jídlo a z kmenů vzniká dřevěné uhlí.',
         pec: 'Tavicí pec: z rudy a uhlí vznikne kov. Bronz = 3 měď + 1 cín.',
         vysokapec: 'Vysoká pec je žhavější: taví železo a dělá ocel.',

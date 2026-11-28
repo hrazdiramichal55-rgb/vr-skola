@@ -55,11 +55,11 @@ export function ukazTruhlu(api) {
       sloupec(nazev + ' · ' + m.truhla + ' míst', api.truhla(), api.zTruhly, 'Je tu prázdno.'));
     const dole = el('div'); dole.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap';
     for (const a of api.akce?.() || []) { const b = el('button', a.text, 'kt-zavrit'); b.type = 'button'; b.onclick = () => { zavri(); a.pri(); }; dole.append(b); }
-    const z = el('button', 'Zavřít (E)', 'kt-zavrit'); z.type = 'button'; z.onclick = zavri;
+    const z = el('button', 'Zavřít (Tab)', 'kt-zavrit'); z.type = 'button'; z.onclick = zavri;
     dole.append(z);
     okno.append(s, dole);
   }
-  const klavesy = (e) => { e.stopPropagation(); if (['Escape', 'e', 'E'].includes(e.key)) zavri(); };
+  const klavesy = (e) => { e.stopPropagation(); if (['Escape', 'Tab', 'e', 'E'].includes(e.key)) zavri(); };
   window.addEventListener('keydown', klavesy, true);
   obal.onclick = (e) => { if (e.target === obal) zavri(); };
   kresli();
