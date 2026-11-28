@@ -382,7 +382,7 @@ export function vytvorSit(api) {
         }, odpadl('Učitel ti zakázal vstup do tohoto světa.')));
       }
       // já: vzhled jednou, pozice průběžně; po odpojení se záznam smaže
-      hlas = vytvorHlas({ fb: f, kod, uid: uzivatel.uid });
+      hlas = vytvorHlas({ fb: f, kod, uid: uzivatel.uid, hlaseni: (t) => api.zprava?.(t) });
       hlas.nastavStav(svet.stav);
       const ja = f.ref(f.db, `svety/${kod}/hraci/${uzivatel.uid}`);
       await f.set(ja, { j: jmeno, v: JSON.stringify(api.mujVzhled()), x: 0, y: 0, z: 0, r: 0, t: f.serverTimestamp() });

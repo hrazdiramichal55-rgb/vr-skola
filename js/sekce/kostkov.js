@@ -51,7 +51,7 @@ import { ukazUkoly } from './kostkov-ukoly.js';
 const NX = VELIKOST_SVETA, NZ = VELIKOST_SVETA, NY = 40, CH = 16, NCX = NX / CH, NCZ = NZ / CH, MORE = 9;
 const KLIC = 'vr-skola-kostkov-v1';
 const VERZE_PREZITI = 2;
-const VERZE_HRY = '2.4 · 28. 11. 2026';   // zvyšovat při každém nahrání na web (je vidět v Nastavení a u stolu)   // 2 = Přežití od doby ledové; starší uložené hry začnou Přežití znovu (stavby zůstanou)
+const VERZE_HRY = '2.5 · 28. 11. 2026';   // zvyšovat při každém nahrání na web (je vidět v Nastavení a u stolu)   // 2 = Přežití od doby ledové; starší uložené hry začnou Přežití znovu (stavby zůstanou)
 const PLOCHA = NX * NZ / 4096;                             // kolikrát je svět větší než původní 64 × 64
 const STUL = { y: 0.78, z: -0.9, meritko: 1.2 / NX };   // stůl se světem širokým 1,2 m
 const OTOCENI = Math.PI / 6;                               // gravitaci, skok a rychlost nastavují děti v Dílně (Pravidla)
@@ -1351,8 +1351,8 @@ export default {
     };
     const AO = [1, 0.8, 0.66, 0.52];
     // dělený blok: až 4 kvádříky (sloupky 0,5 × 0,5, výška po čtvrtinách); voda v něm sahá do 0,88
-    function kresliTvar(o, oVoda, x, y, z, def, tv, uv, nadrzL) {
-      const vodaV = nadrzL != null ? hladina(tv, nadrzL) : hladina(tv, truhly.get('tvar,' + x + ',' + y + ',' + z)?.vodaL || 0);
+    function kresliTvar(o, oVoda, x, y, z, def, tv, uv) {
+      const vodaV = 0;                                   // hladinu kreslí prestavVoduKusu
       const kvadr = (oo, x0, y0, z0, x1, y1, z1, tiles, vidim, svit) => {
         for (const f of STENY) {
           if (!vidim(f)) continue;
@@ -1432,12 +1432,6 @@ export default {
           else o.i.push(n, n + 1, n + 2, n + 2, n + 1, n + 3);
         }
       }
-      for (const [k, ob] of truhly) {                  // voda v jamkách (nádrže) v tomto kousku
-        if (!k.startsWith('nadrz,')) continue;
-        const [, x, y, z] = k.split(',').map(Number);
-        if (x < cx * CH || x >= cx * CH + CH || z < cz * CH || z >= cz * CH + CH || get(x, y, z)) continue;
-        kresliTvar(out[1], out[1], x, y, z, BL[VODA], [0, 0, 0, 0], uv, ob.vodaL);
-      }
       const slot = kusy[cx + cz * NCX] || (kusy[cx + cz * NCX] = [null, null, null, null, null]);
       postavene.add(cx + cz * NCX);
       out.forEach((o, k) => {
@@ -1457,7 +1451,7 @@ export default {
     // Kousky daleko od hráče se nestaví vůbec a hotové se schovají (dál je stejně mlha).
     const postavene = new Set();
     function postavVse() {                         // nový nebo přegenerovaný svět: všechno postavit znovu
-      obnovTvarIdx();
+      obnovTvarIdx(); nactiVodu();
       prepocitejSvetlo(0, NX - 1, 0, NZ - 1, 0);
       postavene.clear();
       for (const slot of kusy) if (slot) for (const m of slot) if (m) m.visible = false;
@@ -1492,6 +1486,16 @@ export default {
     // ---------- dělené bloky: 2 × 2 sloupky v půdorysu, každý 0–4 čtvrtiny výšky ----------
     //  Tvar je v `truhly` pod klíčem 'tvar,x,y,z' → ukládá se i sdílí ve společném světě. Materiál (id) zůstává.
     const DELITELNE = new Set([TRAVA, HLINA, PISEK, KAMEN, PRKNA, CIHLY, SNIH_BLOK, SNIH_TRAVA, ZELEZITA_PUDA, MEDENKA, CINOVY_STERK, UHELNY_VYCHOZ, POLE, LED, HLINA_PUL]);
+    const W = new Map();                 // idx → litry
+    const wAktivni = new Set(), wSpici = new Set(), wZmeny = new Set(), wKusyPrestavet = new Set();
+    const wKus = new Map();              // kousek → Set idx (kreslení)
+    const MIN_VRSTVA = 3, MAX_BUNEK = 9000, HLADINA_ZDROJE = 0.88;
+    const S4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    const idxXYZ = (i) => { const x = i % NX, r = (i - x) / NX, z = r % NZ; return [x, (r - z) / NZ, z]; };
+    const kusVody = (x, z) => Math.floor(x / CH) + Math.floor(z / CH) * NCX;
+    let vodaMeni = false;                // nastavBlok volaný vodou nesmaže litry
+    const MEKKE = new Set([HLINA, HLINA_PUL, PISEK, TRAVA, SNIH_TRAVA, ZELEZITA_PUDA, UHELNY_VYCHOZ, CINOVY_STERK, POLE]);
+    const vodniMeshe = new Map();
     const tvarIdx = new Set();                         // idx bloků s tvarem (rychle pro světlo)
     const tvarBloku = (x, y, z) => (tvarIdx.size && tvarIdx.has(idx(x, y, z)) ? truhly.get('tvar,' + x + ',' + y + ',' + z)?.h : null) || null;
     function obnovTvarIdx() { tvarIdx.clear(); for (const k of truhly.keys()) if (k.startsWith('tvar,')) { const [, x, y, z] = k.split(',').map(Number); tvarIdx.add(idx(x, y, z)); } }
@@ -1561,20 +1565,16 @@ export default {
       statek.nadoby = statek.nadoby || {};
       if (l < NADOBY[n.plna].kap - 0.01) statek.nadoby[n.plna] = +l.toFixed(2); else delete statek.nadoby[n.plna];
     }
-    // nádrž = voda v jamce na zemi (prázdná buňka, pod ní pevná zem); plná 100 l se změní na vodní blok
-    const klicNadrze = (x, y, z) => 'nadrz,' + x + ',' + y + ',' + z;
-    function vodaVBunce(x, y, z) {                     // { k, tv, L, max } pro tvar nebo nádrž
-      if (tvarBloku(x, y, z)) { const tv = tvarBloku(x, y, z), k = 'tvar,' + x + ',' + y + ',' + z; return { k, tv, L: truhly.get(k)?.vodaL || 0, max: objemBunky(tv) }; }
-      if (!get(x, y, z) && pevne(x, y - 1, z)) { const k = klicNadrze(x, y, z); return { k, tv: [0, 0, 0, 0], L: truhly.get(k)?.vodaL || 0, max: 100, nadrz: true }; }
-      return null;
+    // voda v buňce (jamka na zemi, vyhloubený blok, rozlitá voda) – litry v mapě W
+    function vodaVBunce(x, y, z) {
+      if (!uvnitr(x, y, z)) return null;
+      const id = get(x, y, z), i = idx(x, y, z);
+      if (id === VODA && !W.has(i)) return null;                 // jezero: nekonečné, bere se jinak
+      const cap = kapacitaVody(x, y, z); if (cap <= 0) return null;
+      if (!id && !pevne(x, y - 1, z) && !W.has(i)) return null;   // ve vzduchu nad propastí ne
+      return { L: W.get(i) || 0, max: cap, nadrz: !tvarIdx.has(i) };
     }
-    function nastavVoduVBunce(b, x, y, z, L) {
-      L = Math.max(0, Math.min(b.max, L));
-      if (b.nadrz && L >= 99.5) { truhly.delete(b.k); sit?.posliTruhlu?.(b.k, null); nastavBlok(x, y, z, VODA); return; }
-      const o2 = b.nadrz ? (L > 0.05 ? { vodaL: +L.toFixed(2) } : null) : { ...truhly.get(b.k), vodaL: +L.toFixed(2) };
-      if (o2) truhly.set(b.k, o2); else truhly.delete(b.k);
-      sit?.posliTruhlu?.(b.k, o2); prestavOblast(x, x, z, z);
-    }
+    function nastavVoduVBunce(b, x, y, z, L) { nastavW(x, y, z, Math.max(0, Math.min(b.max, L))); aktivujVodu(x, y, z); }
     // kam míří nádoba: na vyhloubený blok, nebo na zem (jamka nad ní)
     function cilNadoby(ray) {
       const h = trefBlok(ray); if (!h || h.vzdalenost > 5) return null;
@@ -1586,7 +1586,8 @@ export default {
       const n = NADOBY[id]; if (!n || pocet(id) <= 0) return false;
       const cil = cilNadoby(ray);
       if (n.plna) {                                    // prázdná: nabrat z jezera/řeky (nekonečné) nebo z nádrže
-        if (voda) { naplnNadobu(id, n.kap); ukazZpravu('Nabral(a) jsi ' + n.kap + ' l vody.' + (id === HRNEC ? ' Před pitím ji převař na ohništi.' : ''), true); }
+        if (voda && W.has(idx(voda.x, voda.y, voda.z))) { const l = Math.min(n.kap, W.get(idx(voda.x, voda.y, voda.z))); nastavW(voda.x, voda.y, voda.z, W.get(idx(voda.x, voda.y, voda.z)) - l); aktivujVodu(voda.x, voda.y, voda.z); naplnNadobu(id, l); ukazZpravu('Nabral(a) jsi ' + l.toFixed(1).replace('.', ',') + ' l.', true); }
+        else if (voda) { naplnNadobu(id, n.kap); ukazZpravu('Nabral(a) jsi ' + n.kap + ' l vody.' + (id === HRNEC ? ' Před pitím ji převař na ohništi.' : ''), true); }
         else if (id === LAHEV && pocet(HRNEC_CISTA) > 0) { const l = ubyvaZNadoby(HRNEC_CISTA, 1); naplnNadobu(LAHEV, l); ukazZpravu('Do láhve jsi přelil(a) ' + l.toString().replace('.', ',') + ' l převařené vody. Je na cesty.', true); }
         else if (cil && cil.b.L > 0.05) { const l = Math.min(n.kap, cil.b.L); nastavVoduVBunce(cil.b, cil.x, cil.y, cil.z, cil.b.L - l); naplnNadobu(id, l); ukazZpravu('Nabral(a) jsi ' + l.toFixed(1).replace('.', ',') + ' l. V nádrži zbývá ' + Math.round(cil.b.L - l) + ' l.', true); }
         else return false;
@@ -1611,7 +1612,8 @@ export default {
     }
     function nastavBlok(x, y, z, id) {
       if (tvarIdx.has(idx(x, y, z))) nastavTvar(x, y, z, null);
-      if (id && truhly.has('nadrz,' + x + ',' + y + ',' + z)) { truhly.delete('nadrz,' + x + ',' + y + ',' + z); sit?.posliTruhlu?.('nadrz,' + x + ',' + y + ',' + z, null); }   // jiný blok = tvar pryč
+      if (!vodaMeni && W.size && W.has(idx(x, y, z)) && id !== A && id !== VODA && !BL[id]?.kytka) nastavW(x, y, z, 0);   // blok vytlačil vodu
+      if (!vodaMeni && W.size) aktivujVodu(x, y, z);   // jiný blok = tvar pryč
       const ulozit = jeObvod(id) ? bezStavu(id) : id;
       setRaw(x, y, z, id); zmeny.set(x + ',' + y + ',' + z, ulozit);
       prestavOkoli(x, z); uloz();
@@ -3468,7 +3470,7 @@ export default {
       prijmiOhne: (o) => { for (const [k, v] of Object.entries(o || {})) if (typeof v === 'number') ohne.set(k.replace(/_/g, ','), v); },
       prijmiTruhlu: (k, obsah) => {
         if (obsah && typeof obsah === 'object') truhly.set(k, obsah); else truhly.delete(k);
-        if (k.startsWith('nadrz,')) { const [, x, , z] = k.split(',').map(Number); prestavOblast(x, x, z, z); }
+        if (k.startsWith('w,')) { const [, x, y, z] = k.split(',').map(Number); nastavW(x, y, z, obsah?.l || 0, true); }
         if (k.startsWith('tvar,')) { const [, x, y, z] = k.split(',').map(Number); if (obsah) tvarIdx.add(idx(x, y, z)); else tvarIdx.delete(idx(x, y, z)); prestavOblast(x, x, z, z); }
       },
       prijmiDar: ({ od, id, n }) => {
@@ -5482,49 +5484,217 @@ export default {
       }
     }
 
-    // ---------- tekoucí voda, přehrada a eroze ----------
-    //  Voda teče dolů a do stran (nejvýš 5 bloků od zdroje). Hráz ji zastaví. Kde teče,
-    //  pomalu vymílá hlínu a písek – koryto se prohlubuje. Proud roztočí vodní kolo.
-    const proud = new Map();                           // klíč → úroveň (0 = zdroj, vyšší = dál od zdroje)
-    const tavna = new Map();                           // tající sníh: klíč → do kdy teče
-    const louze = new Set();                           // stojatá voda po proudu (louže, zatopené údolí) – pomalu se vsakuje
-    let dalsiPramen = 0, dalsiVsak = 0, dalsiVsakJamky = 0;
-    //  Pramen: z hory vyvěrá voda (podzemní voda tlačí ven). Tající sníh na slunci steče dolů.
-    function aktualizujPrameny() {
-      if (cas > dalsiPramen) {
-        dalsiPramen = cas + 3;
-        for (const [x, y, z] of PRAMENY) {
-          if (Math.hypot(x - H.pos.x, z - H.pos.z) > 60 || get(x, y, z) !== PRAMEN) continue;
-          for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]]) {
-            const n = get(x + dx, y + dy, z + dz);
-            if (!n || jeSnih(n)) { nastavBlok(x + dx, y + dy, z + dz, VODA); proud.set(klicB(x + dx, y + dy, z + dz), 0); zkontrolujVodu(x + dx, y + dy, z + dz); }
+    // ---------- VODA PO LITRECH (dynamická voda) ----------
+    //  Každá buňka může držet 0–100 l (1 blok = 100 l). Voda nejdřív padá dolů, pak teče do stran
+    //  k nižší hladině, až se hladiny vyrovnají (spojené nádoby). Tenká vrstva (pod 3 l) už neteče – louže.
+    //  Jezera a moře z mapy jsou nekonečný zdroj: prokopeš-li drážku POD jejich hladinu, voda do ní poteče.
+    //  Prameny dolévají, tající sníh a déšť přidávají, měkká půda vsakuje, v horku se odpařuje,
+    //  silný proud vymílá měkké dno (eroze). Skoro plná buňka (95 l) se změní na vodní blok (plave se v ní).
+    const jeZdrojVody = (x, y, z) => { const id = get(x, y, z); return (id === VODA && !W.has(idx(x, y, z))) || id === PRAMEN; };
+    function kapacitaVody(x, y, z) {
+      if (!uvnitr(x, y, z)) return 0;
+      const id = get(x, y, z);
+      if (!id || BL[id]?.kytka || jeSnih(id)) return 100;          // přes sníh voda teče (a rozpustí ho)
+      if (id === VODA) return W.has(idx(x, y, z)) ? 100 : 0;
+      const tv = tvarIdx.size ? tvarBloku(x, y, z) : null;
+      return tv ? objemBunky(tv) : 0;
+    }
+    function vyskaHladiny(x, y, z, l) {
+      const tv = tvarIdx.size ? tvarBloku(x, y, z) : null;
+      return y + (tv ? hladina(tv, l) : l / 100);
+    }
+    function litryDoVysky(x, y, z, h) {   // kolik litrů je potřeba, aby hladina sahala do výšky h (absolutně)
+      const m = Math.max(0, Math.min(1, h - y)), tv = tvarIdx.size ? tvarBloku(x, y, z) : null;
+      return tv ? tv.reduce((a, h2) => a + 25 * Math.max(0, m - h2 / 4), 0) : m * 100;
+    }
+    function aktivujVodu(x, y, z) {
+      for (const [dx, dy, dz] of [[0, 0, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]]) {
+        const X = x + dx, Y = y + dy, Z = z + dz; if (uvnitr(X, Y, Z)) wAktivni.add(idx(X, Y, Z));
+      }
+    }
+    const zkontrolujVodu = aktivujVodu;
+    function nastavW(x, y, z, l, zeSite = false) {
+      const i = idx(x, y, z), byl = W.get(i) || 0;
+      l = Math.max(0, Math.min(100, l));
+      if (Math.abs(l - byl) < 0.001) return;
+      const ki = kusVody(x, z);
+      if (l < 0.05) { W.delete(i); wKus.get(ki)?.delete(i); }
+      else { W.set(i, l); let s2 = wKus.get(ki); if (!s2) wKus.set(ki, s2 = new Set()); s2.add(i); }
+      if (!zeSite && (Math.round(l) !== Math.round(byl) || l < 0.05 || byl < 0.05)) wZmeny.add(i);   // posílat jen znatelné změny
+      wKusyPrestavet.add(ki);
+      if (zeSite) return;
+      const id = get(x, y, z);
+      if (jeSnih(id) && l > 1) { vodaMeni = true; nastavBlok(x, y, z, A); vodaMeni = false; }
+      if (!get(x, y, z) && l >= 95 && !tvarIdx.has(i)) { vodaMeni = true; nastavBlok(x, y, z, VODA); vodaMeni = false; }
+      else if (id === VODA && l < 80) { vodaMeni = true; nastavBlok(x, y, z, A); vodaMeni = false; }
+    }
+    let dalsiKrokVody = 0, dalsiProbuzeni = 0, dalsiUlozeniVody = 0, dalsiPrestavbaVody = 0, dalsiPramen = 0, dalsiVsak = 0, dalsiDest = 0;
+    function krokVody() {
+      const seznam = [...wAktivni].sort((a, b) => a - b);     // nižší buňky dřív (idx roste s výškou)
+      wAktivni.clear();
+      let n = 0, plno = W.size > MAX_BUNEK;
+      for (const i of seznam) {
+        if (++n > 1800) { wAktivni.add(i); continue; }
+        const [x, y, z] = idxXYZ(i);
+        if (Math.abs(x - H.pos.x) > 60 || Math.abs(z - H.pos.z) > 60) { if (W.has(i)) wSpici.add(i); continue; }
+        const cap = kapacitaVody(x, y, z);
+        let l = W.get(i) || 0;
+        if (cap <= 0) { if (l && get(x, y, z) !== VODA) nastavW(x, y, z, 0); continue; }
+        const l0 = l;
+        // zdroje kolem (jezero, pramen): dolévají do své hladiny
+        if (!plno) for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]]) {
+          if (!jeZdrojVody(x + dx, y + dy, z + dz) || (dy < 0 && get(x, y - 1, z) !== PRAMEN)) continue;   // pramen vyvěrá i nahoru
+          const cil = dy > 0 ? cap : Math.min(cap, litryDoVysky(x, y, z, y + HLADINA_ZDROJE));
+          if (l < cil) l = Math.min(cil, l + 30);
+        }
+        if (l > 0.05 && y > 0) {                                 // 1) pád dolů
+          const capD = kapacitaVody(x, y - 1, z);
+          if (capD > 0) {
+            const ld = W.get(idx(x, y - 1, z)) || 0, p = Math.min(l, capD - ld);
+            if (p > 0.01) { nastavW(x, y - 1, z, ld + p); l -= p; aktivujVodu(x, y - 1, z); }
+          } else if (get(x, y - 1, z) === VODA && !W.has(idx(x, y - 1, z))) l = 0;   // vtekla do jezera
+        }
+        if (l > MIN_VRSTVA) {                                    // 2) do stran k nižší hladině
+          const S = vyskaHladiny(x, y, z, l), kam = [];
+          for (const [dx, dz] of S4) {
+            const X = x + dx, Z = z + dz, c2 = kapacitaVody(X, y, Z);
+            if (c2 <= 0) { if (get(X, y, Z) === VODA && !W.has(idx(X, y, Z)) && S > y + HLADINA_ZDROJE + 0.01) kam.push([X, Z, y + HLADINA_ZDROJE, 0, Infinity, true]); continue; }
+            const l2 = W.get(idx(X, y, Z)) || 0, dolu = kapacitaVody(X, y - 1, Z) > (W.get(idx(X, y - 1, Z)) || 0) + 0.5;
+            const S2 = dolu ? y - 0.5 : vyskaHladiny(X, y, Z, l2);   // pod sousedem je volno → voda tam steče (svah)
+            if (S - S2 > 0.004) kam.push([X, Z, S2, l2, c2, false]);
+          }
+          const podil = 1 / (kam.length + 1);
+          let odteklo = 0;
+          for (const [X, Z, S2, l2, c2, jezero] of kam) {
+            let p = Math.min((S - S2) * 100 * podil * 0.9, l - MIN_VRSTVA, c2 - l2);
+            if (p <= 0.01) continue;
+            if (!jezero) { nastavW(X, y, Z, l2 + p); aktivujVodu(X, y, Z); }
+            l -= p; odteklo += p;
+          }
+          // eroze: silný proud vymílá měkké dno a břehy
+          if (odteklo > 6 && Math.random() < 0.002 * odteklo) {
+            const [ex, ey, ez] = Math.random() < 0.5 ? [x, y - 1, z] : [x + (Math.random() < 0.5 ? 1 : -1), y, z];
+            if (MEKKE.has(get(ex, ey, ez)) && ey > 1 && !zmeny.has(ex + ',' + ey + ',' + ez)) {
+              nastavBlok(ex, ey, ez, A); aktivujVodu(ex, ey, ez);
+              if (!statek.eroze && Math.hypot(x - H.pos.x, z - H.pos.z) < 20) { statek.eroze = 1; ukazZpravu('Proud vymlel kus břehu – tekoucí voda pomalu prohlubuje koryto (eroze).', true); }
+            }
           }
         }
+        if (Math.abs(l - l0) > 0.001) { nastavW(x, y, z, l); aktivujVodu(x, y, z); }
       }
-      // vsakování: stojatá voda mizí do měkké půdy (písek rychle, hlína pomalu, skála ani cihly ne); v teple i odpařuje
-      if (cas > dalsiVsakJamky && (dalsiVsakJamky = cas + 6)) for (const [k, ob] of [...truhly]) {      // jamky s vodou: vsakují se do měkké půdy
-        if (!k.startsWith('nadrz,')) continue;
-        const [, x, y, z] = k.split(',').map(Number);
-        if (Math.hypot(x - H.pos.x, z - H.pos.z) > 40) continue;
-        const pod = get(x, y - 1, z), ub = pod === PISEK ? 1.5 : MEKKE.has(pod) ? 0.4 : 0;
-        if (ub && ridimSvet()) { const b = vodaVBunce(x, y, z); if (b) nastavVoduVBunce(b, x, y, z, ob.vodaL - ub); }
+    }
+    // tající sníh, déšť, prameny, vsakování a odpar
+    function pridejVodu(x, y, z, l) { if (kapacitaVody(x, y, z) > 0) { nastavW(x, y, z, (W.get(idx(x, y, z)) || 0) + l); aktivujVodu(x, y, z); } }
+    function aktualizujPrameny() {
+      if (rezim !== 'uvnitr' || !ridimSvet()) return;
+      if (cas > dalsiPramen) {
+        dalsiPramen = cas + 2;
+        for (const [x, y, z] of PRAMENY) if (Math.hypot(x - H.pos.x, z - H.pos.z) < 60 && get(x, y, z) === PRAMEN) aktivujVodu(x, y + 1, z), aktivujVodu(x + 1, y, z), aktivujVodu(x - 1, y, z), aktivujVodu(x, y, z + 1), aktivujVodu(x, y, z - 1);
+        if (cas > dalsiProbuzeni) {                              // spící voda u hráče se znovu počítá
+          dalsiProbuzeni = cas + 4;
+          for (const i of wSpici) { const [x, , z] = idxXYZ(i); if (Math.abs(x - H.pos.x) < 56 && Math.abs(z - H.pos.z) < 56) { wAktivni.add(i); wSpici.delete(i); } }
+        }
       }
-      if (cas > dalsiVsak && louze.size) {
-        dalsiVsak = cas + 2;
-        for (const k of [...louze].slice(0, 40)) {
-          const [x, y, z] = k.split(',').map(Number);
-          if (get(x, y, z) !== VODA) { louze.delete(k); continue; }
-          if (get(x, y + 1, z) === VODA) continue;               // vsakuje se jen svrchní vrstva... a ode dna
-          const pod = get(x, y - 1, z);
-          const sance = pod === PISEK ? 0.06 : pod === HLINA || pod === TRAVA || pod === SNIH_TRAVA ? 0.015 : 0;
-          const vypar = teplotaVenku() > 20 && !jeNoc() ? 0.01 : 0;
-          if (Math.random() < sance + vypar) {
-            nastavBlok(x, y, z, A); louze.delete(k);
-            if (sance && !statek.vsak && Math.hypot(x - H.pos.x, z - H.pos.z) < 20) { statek.vsak = 1; ukazZpravu('Voda se vsákla do země. Písek propustí vodu rychle, hlína pomalu a skálou neprojde vůbec – tak vzniká podzemní voda a prameny.', true); }
+      if (prsi && cas > dalsiDest) {                             // déšť: kapky se slévají v louže a v jamkách
+        dalsiDest = cas + 1;
+        for (let k = 0; k < 10; k++) {
+          const x = Math.floor(H.pos.x + (Math.random() * 2 - 1) * 24), z = Math.floor(H.pos.z + (Math.random() * 2 - 1) * 24);
+          if (!uvnitr(x, 0, z)) continue;
+          const y = vrchSloupce(x, z); if (y >= NY || get(x, y - 1, z) === VODA || LISTOVE.has(get(x, y - 1, z))) continue;
+          pridejVodu(x, y, z, 1.5);
+        }
+      }
+      if (cas > dalsiVsak) {                                     // vsakování do měkké půdy, odpar v horku
+        dalsiVsak = cas + 1;
+        const horko = teplotaVenku() > 15 && !jeNoc() && !prsi;
+        let n = 0;
+        for (const [i, l] of W) {
+          if (++n > 600) break;
+          const [x, y, z] = idxXYZ(i);
+          if (Math.abs(x - H.pos.x) > 60 || Math.abs(z - H.pos.z) > 60) continue;
+          const pod = get(x, y - 1, z), id = get(x, y, z);
+          let ub = pod === PISEK ? 0.8 : MEKKE.has(pod) ? 0.15 : 0;
+          if (horko && id !== VODA && l < 30) ub += 0.08;
+          if (ub > 0) {
+            nastavW(x, y, z, l - ub); aktivujVodu(x, y, z);
+            if (pod === PISEK && !statek.vsak && Math.hypot(x - H.pos.x, z - H.pos.z) < 16) { statek.vsak = 1; ukazZpravu('Voda se vsakuje do země. Písek propustí vodu rychle, hlína pomalu a skálou neprojde – tak vzniká podzemní voda a prameny.', true); }
           }
         }
       }
     }
+    // kreslení: hladina v každém kousku zvlášť (rychlé, bez přepočtu světla)
+    function prestavVoduKusu(ki) {
+      const stary = vodniMeshe.get(ki); if (stary) { mapa.remove(stary); stary.geometry.dispose(); vodniMeshe.delete(ki); }
+      const bunky = wKus.get(ki); if (!bunky?.size) return;
+      const o = { p: [], u: [], c: [], i: [] }, t = BL[VODA].t[0];
+      const sl = t % DLAZDIC, ra = Math.floor(t / DLAZDIC), e = 0.002;
+      const U = (f) => (sl + e + f * (1 - 2 * e)) / DLAZDIC, V = (f) => 1 - (ra + e + f * (1 - 2 * e)) / RADKU;
+      const quad = (pts, st) => { const n2 = o.p.length / 3; for (const [px, py, pz, a, b] of pts) { o.p.push(px, py, pz); o.u.push(U(a), V(b)); o.c.push(st, st, st); } o.i.push(n2, n2 + 1, n2 + 2, n2 + 2, n2 + 1, n2 + 3); };
+      for (const i of bunky) {
+        const [x, y, z] = idxXYZ(i), l = W.get(i); if (!l || get(x, y, z) === VODA) continue;
+        const tv = tvarIdx.size ? tvarBloku(x, y, z) : null;
+        const h = tv ? hladina(tv, l) : Math.min(0.97, Math.max(0.02, l / 100));
+        const st = Math.max(0.35, jasV(x, y + 1, z));
+        const cols = tv ? [0, 1, 2, 3].filter((c) => tv[c] / 4 < h - 0.004).map((c) => [(c & 1) * 0.5, (c >> 1) * 0.5, 0.5, tv[c] / 4]) : [[0, 0, 1, 0]];
+        for (const [ox, oz, w2, dno] of cols) {
+          const x0 = x + ox, z0 = z + oz, x1 = x0 + w2, z1 = z0 + w2, y0 = y + dno, y1 = y + h;
+          quad([[x0, y1, z1, 0, 1], [x1, y1, z1, 1, 1], [x0, y1, z0, 0, 0], [x1, y1, z0, 1, 0]], st);          // hladina
+          for (const [dx, dz] of S4) {                                                                        // boky, kde vedle není voda
+            if (tv) { const cx2 = (ox ? 1 : 0) + dx, cz2 = (oz ? 1 : 0) + dz; if (cx2 >= 0 && cx2 <= 1 && cz2 >= 0 && cz2 <= 1) continue; }   // uvnitř bloku navazuje sousední sloupek
+            const n2 = get(x + dx, y, z + dz); if (n2 && BL[n2]?.pevny && !BL[n2]?.kytka && !BL[n2]?.pruhl && !tvarBloku(x + dx, y, z + dz)) continue;
+            if ((W.get(idx(x + dx, y, z + dz)) || 0) >= l || n2 === VODA) continue;
+            const ax = dx > 0 ? x1 : x0, az = dz > 0 ? z1 : z0;
+            if (dx) quad([[ax, y0, dx > 0 ? z0 : z1, 0, 0], [ax, y0, dx > 0 ? z1 : z0, 1, 0], [ax, y1, dx > 0 ? z0 : z1, 0, h], [ax, y1, dx > 0 ? z1 : z0, 1, h]], st * 0.8);
+            else quad([[dz > 0 ? x1 : x0, y0, az, 0, 0], [dz > 0 ? x0 : x1, y0, az, 1, 0], [dz > 0 ? x1 : x0, y1, az, 0, h], [dz > 0 ? x0 : x1, y1, az, 1, h]], st * 0.8);
+          }
+        }
+      }
+      if (!o.i.length) return;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(o.u, 2));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(o.c, 3));
+      g.setIndex(o.i); g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, matPruhl); m.renderOrder = 1;
+      mapa.add(m); vodniMeshe.set(ki, m);
+    }
+    // uložení a sdílení: truhly 'w,x,y,z' = { l }
+    function ulozVodu(vse) {
+      let n = 0;
+      for (const i of wZmeny) {
+        if (!vse && ++n > 80) break;
+        wZmeny.delete(i);
+        const [x, y, z] = idxXYZ(i), k = 'w,' + x + ',' + y + ',' + z, l = W.get(i);
+        if (l) { const o2 = { l: +l.toFixed(1) }; truhly.set(k, o2); sit?.posliTruhlu?.(k, o2); }
+        else if (truhly.has(k)) { truhly.delete(k); sit?.posliTruhlu?.(k, null); }
+      }
+    }
+    function nactiVodu() {                                       // po načtení světa (i převod starých jamek)
+      W.clear(); wKus.clear(); wAktivni.clear(); wSpici.clear();
+      for (const m of vodniMeshe.values()) { mapa.remove(m); m.geometry.dispose(); }
+      vodniMeshe.clear();
+      for (const [k, o2] of [...truhly]) {
+        let x, y, z, l;
+        if (k.startsWith('w,')) { [, x, y, z] = k.split(',').map(Number); l = o2?.l; }
+        else if (k.startsWith('nadrz,')) { [, x, y, z] = k.split(',').map(Number); l = o2?.vodaL; truhly.delete(k); }
+        else if (k.startsWith('tvar,') && o2?.vodaL) { [, x, y, z] = k.split(',').map(Number); l = o2.vodaL; delete o2.vodaL; }
+        else continue;
+        if (!(l > 0) || !uvnitr(x, y, z)) continue;
+        const i = idx(x, y, z), ki = kusVody(x, z);
+        W.set(i, l); let s2 = wKus.get(ki); if (!s2) wKus.set(ki, s2 = new Set()); s2.add(i);
+        wSpici.add(i); wKusyPrestavet.add(ki);
+      }
+    }
+    function aktualizujVodu() {
+      if (rezim !== 'uvnitr') return;
+      if (ridimSvet() && cas > dalsiKrokVody) { dalsiKrokVody = cas + 0.12; krokVody(); }
+      if (cas > dalsiPrestavbaVody && wKusyPrestavet.size) {
+        dalsiPrestavbaVody = cas + 0.15;
+        let n = 0; for (const ki of wKusyPrestavet) { if (++n > 6) break; wKusyPrestavet.delete(ki); prestavVoduKusu(ki); }
+      }
+      if (cas > dalsiUlozeniVody && wZmeny.size) { dalsiUlozeniVody = cas + 2; ulozVodu(false); }
+    }
+
     // bláto: v dešti hlína nasákne, pak pomalu schne (v teple rychleji)
     let blato = 0;
     function aktualizujBlato(dt) {
@@ -5581,72 +5751,10 @@ export default {
     }
     // sníh roztál na slunci → kousek vody steče ze svahu
     function tajiSnih(x, y, z) {
-      if (jeNoc() || !ridimSvet()) return;
-      const k = klicB(x, y, z);
-      nastavBlok(x, y, z, VODA); proud.set(k, 2); tavna.set(k, cas + 25); zkontrolujVodu(x, y, z);
-      if (!statek.tani && Math.hypot(x - H.pos.x, z - H.pos.z) < 25) { statek.tani = 1; ukazZpravu('Sníh na slunci taje a voda stéká z hor do údolí. Na jaře proto řeky stoupají.', true); }
+      if (!ridimSvet()) return;
+      pridejVodu(x, y, z, 12);                                     // vrstva sněhu dá asi 12 l vody
+      if (!statek.tani && Math.hypot(x - H.pos.x, z - H.pos.z) < 25) { statek.tani = 1; ukazZpravu('Sníh taje a voda stéká z kopců do údolí. Na jaře proto řeky stoupají.', true); }
     }
-    let frontaVody = [], dalsiVoda = 0, dalsiEroze = 0;
-    const MEKKE = new Set([HLINA, HLINA_PUL, PISEK, TRAVA, SNIH_TRAVA, ZELEZITA_PUDA, UHELNY_VYCHOZ, CINOVY_STERK]);
-    const zkontrolujVodu = (x, y, z) => { for (const [dx, dy, dz] of [[0, 0, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]]) frontaVody.push([x + dx, y + dy, z + dz]); };
-    const urovenVody = (x, y, z) => (get(x, y, z) !== VODA ? Infinity : proud.get(klicB(x, y, z)) ?? 0);
-    function aktualizujVodu() {
-      if (cas < dalsiVoda || !ridimSvet() || rezim !== 'uvnitr') return;
-      dalsiVoda = cas + 0.25;
-      const fronta = frontaVody.splice(0, 16), hotovo = new Set();
-      for (const [x, y, z] of fronta) {
-        const k = klicB(x, y, z); if (hotovo.has(k) || !uvnitr(x, y, z)) continue; hotovo.add(k);
-        const id = get(x, y, z);
-        if (id === VODA) {
-          const ur = urovenVody(x, y, z);
-          const dole = get(x, y - 1, z);
-          const volno = (id2) => !id2 || BL[id2]?.kytka || jeSnih(id2);
-          if (tvarIdx.size) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {     // voda nateče do vedlejšího vyhloubeného bloku (žlab)
-            const t3 = tvarBloku(x + dx, y, z + dz), k3 = 'tvar,' + (x + dx) + ',' + y + ',' + (z + dz);
-            if (t3 && Math.min(...t3) < 4 && (truhly.get(k3)?.vodaL || 0) < objemBunky(t3) - 0.5) { const o3 = { ...truhly.get(k3), vodaL: objemBunky(t3) }; truhly.set(k3, o3); sit?.posliTruhlu?.(k3, o3); prestavOblast(x + dx, x + dx, z + dz, z + dz); }
-          }
-          if (y > 0 && volno(dole)) { nastavBlok(x, y - 1, z, VODA); proud.set(klicB(x, y - 1, z), ur); zkontrolujVodu(x, y - 1, z); continue; }   // padá dolů bez ztráty
-          if (dole !== VODA && !pevne(x, y - 1, z)) continue;
-          const smery = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dz]) => volno(get(x + dx, y, z + dz)));
-          const zSvahu = smery.filter(([dx, dz]) => y > 0 && volno(get(x + dx, y - 1, z + dz)));
-          if (zSvahu.length) {                                  // po svahu teče jako potok a nekončí
-            for (const [dx, dz] of zSvahu) { nastavBlok(x + dx, y, z + dz, VODA); proud.set(klicB(x + dx, y, z + dz), ur); zkontrolujVodu(x + dx, y, z + dz); }
-          } else if (ur < 5) for (const [dx, dz] of smery) { nastavBlok(x + dx, y, z + dz, VODA); proud.set(klicB(x + dx, y, z + dz), ur + 1); zkontrolujVodu(x + dx, y, z + dz); }
-        } else if (!id && proud.size) {
-          // místo, odkud voda odtekla: nic
-        }
-      }
-      // proud vyschne, když už ho nic nenapájí (zdroj zahrazený nebo odkopaný)
-      if (cas > dalsiEroze) {
-        dalsiEroze = cas + 2;
-        for (const [k, ur] of [...proud].slice(0, 60)) {
-          const [x, y, z] = k.split(',').map(Number);
-          if (get(x, y, z) !== VODA) { proud.delete(k); continue; }
-          const sousede = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-          const napaji = (tavna.get(k) || 0) > cas || urovenVody(x, y + 1, z) < Infinity || get(x, y + 1, z) === PRAMEN
-            || sousede.some(([dx, dz]) => get(x + dx, y, z + dz) === PRAMEN || urovenVody(x + dx, y, z + dz) < ur || (urovenVody(x + dx, y + 1, z + dz) <= ur && get(x + dx, y + 1, z + dz) === VODA));
-          if (!napaji) {
-            proud.delete(k); tavna.delete(k);
-            // v prohlubni (kolem dokola břeh nebo voda) voda zůstane stát → jezírko, zatopené údolí
-            if (pevne(x, y - 1, z) || get(x, y - 1, z) === VODA) if (sousede.every(([dx, dz]) => { const n = get(x + dx, y, z + dz); return n === VODA || (n && BL[n]?.pevny && !BL[n]?.kytka); })) {
-              louze.add(k);
-              if (!statek.zaplava && Math.hypot(x - H.pos.x, z - H.pos.z) < 30) { statek.zaplava = 1; ukazZpravu('Voda zůstala stát v prohlubni – vzniklo jezírko. Když na horách taje sníh, může zatopit celé údolí.', true); }
-              continue;
-            }
-            nastavBlok(x, y, z, A); zkontrolujVodu(x, y, z); continue;
-          }
-          // eroze: proud pomalu vymílá měkké dno a břehy
-          if (Math.random() < 0.03) {
-            const [ex, ey, ez] = Math.random() < 0.6 ? [x, y - 1, z] : [x + (Math.random() < 0.5 ? 1 : -1), y, z];
-            if (MEKKE.has(get(ex, ey, ez)) && ey > 1) {
-              nastavBlok(ex, ey, ez, VODA); proud.set(klicB(ex, ey, ez), ur + 1);
-              if (!statek.eroze) { statek.eroze = 1; ukazZpravu('Proud vymlel kus břehu – tekoucí voda pomalu prohlubuje koryto (eroze).', true); }
-            }
-          }
-        }
-      }
-    }
-
     // ---------- vítr: směr a síla (kouř, sníh, požár, větrná eroze na kopcích) ----------
     let vitrSmer = 0, vitrSila = 0.3, dalsiVitrZmena = 0, dalsiVetrnaEroze = 0;
     const SMERY_NAZVY = ['severní', 'severovýchodní', 'východní', 'jihovýchodní', 'jižní', 'jihozápadní', 'západní', 'severozápadní'];

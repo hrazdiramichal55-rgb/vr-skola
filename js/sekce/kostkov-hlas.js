@@ -14,7 +14,7 @@ const DOSAH = 14, ODPOJIT = 18;                       // v blocích
 const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
 
 // fb = knihovny Firebase, kod = svět, uid = já
-export function vytvorHlas({ fb, kod, uid }) {
+export function vytvorHlas({ fb, kod, uid, hlaseni = () => {} }) {
   let ctx = null, mic = null, stopa = null, ziskavam = null;
   let mluvim = false, povoleno = false, ztlumen = false, rozhlas = null;
   const spojeni = new Map();                          // uid → { pc, cekajiciIce, panner, gain, audio, zdroj }
@@ -27,6 +27,11 @@ export function vytvorHlas({ fb, kod, uid }) {
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     return ctx;
   }
+  // Prohlížeč pustí zvuk až po kliknutí nebo klávese. Kdo jen poslouchá (nemačká Q), musel by mít zvuk
+  // pozastavený – proto ho probudíme při každém kliknutí / klávese ve hře.
+  const probud = () => { zvukovyKontext(); for (const s of spojeni.values()) s.audio?.play?.().catch(() => {}); };
+  for (const u of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(u, probud, { capture: true, passive: true });
+  let hlasenoSit = false, hlasenoMic = false;
   async function ziskejMikrofon() {
     if (stopa) return stopa;
     if (!ziskavam) ziskavam = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
@@ -34,7 +39,11 @@ export function vytvorHlas({ fb, kod, uid }) {
         mic = s; stopa = s.getAudioTracks()[0]; stopa.enabled = false;
         for (const s2 of spojeni.values()) s2.vysilac?.replaceTrack(stopa).catch(() => {});
         return stopa;
-      }).catch((e) => { ziskavam = null; throw e; });
+      }).catch((e) => {
+        ziskavam = null;
+        if (!hlasenoMic) { hlasenoMic = true; hlaseni(e?.name === 'NotAllowedError' ? 'Mikrofon je zakázaný. Klikni na ikonu zámku vedle adresy stránky a povol Mikrofon.' : 'Mikrofon se nepodařilo zapnout (je připojený?).'); }
+        throw e;
+      });
     return ziskavam;
   }
 
@@ -51,7 +60,14 @@ export function vytvorHlas({ fb, kod, uid }) {
     const s = { pc, cekajiciIce: [], vysilac: null, panner: null, gain: null, audio: null, zdroj: null, cas: performance.now() };
     spojeni.set(kdo, s);
     pc.onicecandidate = (e) => { if (e.candidate) posli(kdo, { t: 'ice', d: JSON.stringify(e.candidate) }); };
-    pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState)) zavri(kdo); };
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === 'connected') s.spojeno = true;
+      if (pc.connectionState === 'failed' && !s.spojeno && !hlasenoSit) {
+        hlasenoSit = true;
+        hlaseni('Hlasové spojení se spoluhráčem se nepodařilo – školní síť asi nepouští přímé spojení mezi počítači. Řekni to učiteli.');
+      }
+      if (['failed', 'closed'].includes(pc.connectionState)) zavri(kdo);
+    };
     pc.ontrack = (e) => {
       const proud = e.streams[0] || new MediaStream([e.track]);
       const a = new Audio(); a.muted = true; a.srcObject = proud; a.play?.().catch(() => {});   // Chrome pustí zvuk do Web Audio jen s elementem
@@ -161,8 +177,11 @@ export function vytvorHlas({ fb, kod, uid }) {
       }
       for (const kdo of [...spojeni.keys()]) if (!hraci.has(kdo)) zavri(kdo);
     },
+    // pro ladění a pro učitele: kolik spojení běží
+    stav: () => ({ povoleno, ztlumen, mikrofon: !!stopa, zvuk: ctx?.state || 'zadny', spojeni: [...spojeni.entries()].map(([k, s]) => ({ k, stav: s.pc.connectionState, zvuk: !!s.zdroj })) }),
     zrus() {
       zruseno = true;
+      for (const u of ['pointerdown', 'keydown', 'touchstart']) window.removeEventListener(u, probud, { capture: true });
       odhlaseni.forEach((f) => f());
       for (const k of [...spojeni.keys()]) zavri(k);
       mic?.getTracks().forEach((t) => t.stop());
