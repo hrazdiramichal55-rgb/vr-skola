@@ -51,7 +51,7 @@ import { ukazUkoly } from './kostkov-ukoly.js';
 const NX = VELIKOST_SVETA, NZ = VELIKOST_SVETA, NY = 40, CH = 16, NCX = NX / CH, NCZ = NZ / CH, MORE = 9;
 const KLIC = 'vr-skola-kostkov-v1';
 const VERZE_PREZITI = 2;
-const VERZE_HRY = '2.5 · 28. 11. 2026';   // zvyšovat při každém nahrání na web (je vidět v Nastavení a u stolu)   // 2 = Přežití od doby ledové; starší uložené hry začnou Přežití znovu (stavby zůstanou)
+const VERZE_HRY = '2.6 · 28. 11. 2026';   // zvyšovat při každém nahrání na web (je vidět v Nastavení a u stolu)   // 2 = Přežití od doby ledové; starší uložené hry začnou Přežití znovu (stavby zůstanou)
 const PLOCHA = NX * NZ / 4096;                             // kolikrát je svět větší než původní 64 × 64
 const STUL = { y: 0.78, z: -0.9, meritko: 1.2 / NX };   // stůl se světem širokým 1,2 m
 const OTOCENI = Math.PI / 6;                               // gravitaci, skok a rychlost nastavují děti v Dílně (Pravidla)
@@ -1397,6 +1397,7 @@ export default {
       };
       for (let y = 0; y < NY; y++) for (let z = cz * CH; z < cz * CH + CH; z++) for (let x = cx * CH; x < cx * CH + CH; x++) {
         const id = svetData[idx(x, y, z)]; if (!id) continue;
+        if (id === VODA && W.size && W.has(idx(x, y, z))) continue;   // dynamickou vodu kreslí prestavVoduKusu podle litrů
         const def = BL[id];
         if (def.kytka) {                                      // kytka = dva zkřížené obrázky
           const o = out[def.sviti ? 4 : 2];
@@ -5525,8 +5526,8 @@ export default {
       if (zeSite) return;
       const id = get(x, y, z);
       if (jeSnih(id) && l > 1) { vodaMeni = true; nastavBlok(x, y, z, A); vodaMeni = false; }
-      if (!get(x, y, z) && l >= 95 && !tvarIdx.has(i)) { vodaMeni = true; nastavBlok(x, y, z, VODA); vodaMeni = false; }
-      else if (id === VODA && l < 80) { vodaMeni = true; nastavBlok(x, y, z, A); vodaMeni = false; }
+      if (!get(x, y, z) && l >= 99 && !tvarIdx.has(i)) { vodaMeni = true; nastavBlok(x, y, z, VODA); vodaMeni = false; }
+      else if (id === VODA && l < 90) { vodaMeni = true; nastavBlok(x, y, z, A); vodaMeni = false; }
     }
     let dalsiKrokVody = 0, dalsiProbuzeni = 0, dalsiUlozeniVody = 0, dalsiPrestavbaVody = 0, dalsiPramen = 0, dalsiVsak = 0, dalsiDest = 0;
     function krokVody() {
@@ -5631,21 +5632,24 @@ export default {
       const U = (f) => (sl + e + f * (1 - 2 * e)) / DLAZDIC, V = (f) => 1 - (ra + e + f * (1 - 2 * e)) / RADKU;
       const quad = (pts, st) => { const n2 = o.p.length / 3; for (const [px, py, pz, a, b] of pts) { o.p.push(px, py, pz); o.u.push(U(a), V(b)); o.c.push(st, st, st); } o.i.push(n2, n2 + 1, n2 + 2, n2 + 2, n2 + 1, n2 + 3); };
       for (const i of bunky) {
-        const [x, y, z] = idxXYZ(i), l = W.get(i); if (!l || get(x, y, z) === VODA) continue;
+        const [x, y, z] = idxXYZ(i), l = W.get(i); if (!l) continue;
         const tv = tvarIdx.size ? tvarBloku(x, y, z) : null;
-        const h = tv ? hladina(tv, l) : Math.min(0.97, Math.max(0.02, l / 100));
+        const nad = get(x, y + 1, z), vodaNad = (W.get(idx(x, y + 1, z)) || 0) > 0.05 || nad === VODA;
+        const h = tv ? hladina(tv, l) : (vodaNad && l > 97 ? 1 : Math.min(0.99, Math.max(0.02, l / 100)));
         const st = Math.max(0.35, jasV(x, y + 1, z));
         const cols = tv ? [0, 1, 2, 3].filter((c) => tv[c] / 4 < h - 0.004).map((c) => [(c & 1) * 0.5, (c >> 1) * 0.5, 0.5, tv[c] / 4]) : [[0, 0, 1, 0]];
         for (const [ox, oz, w2, dno] of cols) {
           const x0 = x + ox, z0 = z + oz, x1 = x0 + w2, z1 = z0 + w2, y0 = y + dno, y1 = y + h;
-          quad([[x0, y1, z1, 0, 1], [x1, y1, z1, 1, 1], [x0, y1, z0, 0, 0], [x1, y1, z0, 1, 0]], st);          // hladina
+          if (!(vodaNad && h >= 1)) quad([[x0, y1, z1, 0, 1], [x1, y1, z1, 1, 1], [x0, y1, z0, 0, 0], [x1, y1, z0, 1, 0]], st);   // hladina (ne pod další vodou)
           for (const [dx, dz] of S4) {                                                                        // boky, kde vedle není voda
             if (tv) { const cx2 = (ox ? 1 : 0) + dx, cz2 = (oz ? 1 : 0) + dz; if (cx2 >= 0 && cx2 <= 1 && cz2 >= 0 && cz2 <= 1) continue; }   // uvnitř bloku navazuje sousední sloupek
             const n2 = get(x + dx, y, z + dz); if (n2 && BL[n2]?.pevny && !BL[n2]?.kytka && !BL[n2]?.pruhl && !tvarBloku(x + dx, y, z + dz)) continue;
-            if ((W.get(idx(x + dx, y, z + dz)) || 0) >= l || n2 === VODA) continue;
+            const ls = W.get(idx(x + dx, y, z + dz)) || 0;
+            if (ls >= l || (n2 === VODA && !W.has(idx(x + dx, y, z + dz)))) continue;
+            const y0s = Math.max(y0, y + Math.min(0.99, ls / 100));                                         // bok jen nad hladinou souseda
             const ax = dx > 0 ? x1 : x0, az = dz > 0 ? z1 : z0;
-            if (dx) quad([[ax, y0, dx > 0 ? z0 : z1, 0, 0], [ax, y0, dx > 0 ? z1 : z0, 1, 0], [ax, y1, dx > 0 ? z0 : z1, 0, h], [ax, y1, dx > 0 ? z1 : z0, 1, h]], st * 0.8);
-            else quad([[dz > 0 ? x1 : x0, y0, az, 0, 0], [dz > 0 ? x0 : x1, y0, az, 1, 0], [dz > 0 ? x1 : x0, y1, az, 0, h], [dz > 0 ? x0 : x1, y1, az, 1, h]], st * 0.8);
+            if (dx) quad([[ax, y0s, dx > 0 ? z0 : z1, 0, 0], [ax, y0s, dx > 0 ? z1 : z0, 1, 0], [ax, y1, dx > 0 ? z0 : z1, 0, h], [ax, y1, dx > 0 ? z1 : z0, 1, h]], st * 0.8);
+            else quad([[dz > 0 ? x1 : x0, y0s, az, 0, 0], [dz > 0 ? x0 : x1, y0s, az, 1, 0], [dz > 0 ? x1 : x0, y1, az, 0, h], [dz > 0 ? x0 : x1, y1, az, 1, h]], st * 0.8);
           }
         }
       }
