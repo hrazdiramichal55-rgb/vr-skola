@@ -152,10 +152,6 @@ export function vychoziDilna() {
       ...OVOCNE_STROMY.map((s, i) => ({ id: 103 + i, ...s })),
     ],
     postavy: [
-      { n: 'Robot Bob', hlava: '#9aa4b0', telo: '#5a6b80', ruce: '#9aa4b0', nohy: '#3a4452',
-        velikost: 1, chovani: 'nasleduje', rychlost: 1.6, pocet: 1, hlas: 0.6, rec: 'Ahoj! Jsem Bob z kroužku robotiky.',
-        oblicej: nakresli((x, y) => (y >= 5 && y <= 7 && ((x >= 3 && x <= 5) || (x >= 10 && x <= 12))) ? '#4de0ff'
-          : (y === 11 && x >= 4 && x <= 11) ? (x % 2 ? '#333333' : '#dddddd') : (x === 0 || x === 15 || y === 0 || y === 15) ? '#6f7884' : '#9aa4b0') },
       { n: 'Skřítek Kras', hlava: '#f0c39a', telo: '#2f7d3a', ruce: '#f0c39a', nohy: '#6b4a2e',
         velikost: 0.7, chovani: 'skace', rychlost: 1.4, pocet: 3, hlas: 1.6, rec: 'Znáš propast Macochu? Je hluboká 138 metrů!',
         oblicej: nakresli((x, y) => y < 3 ? '#2f7d3a' : ((x === 5 || x === 10) && y === 6) ? '#222222'

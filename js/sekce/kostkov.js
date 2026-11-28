@@ -1104,7 +1104,7 @@ export default {
         ukazZpravu(def.n + ' ti dala: ' + nazevPredmetu(vec).toLowerCase() + '.', true);
         prekresli(); uloz();
       } });
-    const vsechnyPostavy = () => [...dilna.postavy, ...dilna.zvirata.map((z) => ({ ...z, zvire: true, rec: z.zvuk }))];
+    const vsechnyPostavy = () => [...dilna.postavy.filter((p) => p.chovani !== 'nasleduje' && p.n !== 'Robot Bob'), ...dilna.zvirata.map((z) => ({ ...z, zvire: true, rec: z.zvuk }))];
     postavy.rozmisti(vsechnyPostavy(), seed);
     // ---------- logické obvody a Mikrokostky ----------
     const mikro = vytvorMikro({
