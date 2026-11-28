@@ -51,7 +51,7 @@ import { ukazUkoly } from './kostkov-ukoly.js';
 const NX = VELIKOST_SVETA, NZ = VELIKOST_SVETA, NY = 40, CH = 16, NCX = NX / CH, NCZ = NZ / CH, MORE = 9;
 const KLIC = 'vr-skola-kostkov-v1';
 const VERZE_PREZITI = 2;
-const VERZE_HRY = '2.2 · 28. 11. 2026';   // zvyšovat při každém nahrání na web (je vidět v Nastavení a u stolu)   // 2 = Přežití od doby ledové; starší uložené hry začnou Přežití znovu (stavby zůstanou)
+const VERZE_HRY = '2.4 · 28. 11. 2026';   // zvyšovat při každém nahrání na web (je vidět v Nastavení a u stolu)   // 2 = Přežití od doby ledové; starší uložené hry začnou Přežití znovu (stavby zůstanou)
 const PLOCHA = NX * NZ / 4096;                             // kolikrát je svět větší než původní 64 × 64
 const STUL = { y: 0.78, z: -0.9, meritko: 1.2 / NX };   // stůl se světem širokým 1,2 m
 const OTOCENI = Math.PI / 6;                               // gravitaci, skok a rychlost nastavují děti v Dílně (Pravidla)
@@ -120,7 +120,7 @@ const BL = {
   [KLADKA]:        { n: 'Kladka',          t: [206, 207, 206], pevny: 1, barva: '#8a6a3a' },
   [PULBLOK]:       { n: 'Půlblok (rampa)', t: [8, 8, 8],       pevny: 1, vyska: 0.5, barva: '#ba9058' },
   [SLUNECNI_HODINY]: { n: 'Sluneční hodiny', t: [208, 3, 3],   pevny: 1, vyska: 0.3, barva: '#a8a8b0' },
-  [HLINA_PUL]:     { n: 'Skopnutá hlína',  t: [2, 2, 2],       pevny: 1, vyska: 0.5, barva: '#7e5a3c' },
+  [HLINA_PUL]:     { n: 'Hlína ½',         t: [2, 2, 2],       pevny: 1, vyska: 0.5, barva: '#7e5a3c' },
   [HROMOSVOD]:     { n: 'Hromosvod',       t: [191, 191, 191], pevny: 1, barva: '#b87333' },
   [PRAMEN]:        { n: 'Pramen',          t: [3, 3, 3],       pevny: 1, barva: '#5f87b0' },
   [MLYN]:          { n: 'Větrný mlýn',     t: [190, 189, 8],   pevny: 1, barva: '#c8b890' },
@@ -194,6 +194,7 @@ const POLENO = 'poleno', BRUSLE = 'brusle', SANE = 'sane', PILA = 'pila', OCEL_P
 const PAKA = 'paka', KLESTE = 'kleste', TEPLOMER = 'teplomer', KOMPAS = 'kompas', POLENO_SUCHE = 'polenoSuche';   // fyzika
 const MED_JIDLO = 'medJidlo', VOSK = 'vosk', CAJ_HERMANEK = 'cajHermanek', CAJ_MATA = 'cajMata';   // včely a čaje
 const KOLO = 'kolo', VUZ = 'vuz', MINCE = 'mince', LOKOMOTIVA = 'lokomotiva', MOTOR = 'motor', KAROSERIE = 'karoserie', KOLA_AUTA = 'kolaAuta', AUTO = 'auto', LIH = 'lih';
+const LAHEV = 'lahev', LAHEV_CISTA = 'lahevCista', KBELIK = 'kbelik', KBELIK_VODA = 'kbelikVoda', DZBAN = 'dzban', DZBAN_VODA = 'dzbanVoda';   // nádoby na vodu
 const SUROVY_HRNEC = 'surovyHrnec', HRNEC = 'hrnec', HRNEC_VODA = 'hrnecVoda', HRNEC_CISTA = 'hrnecCista', POLEVKA = 'polevka', VOR = 'vor', CLUN = 'clun';
 const RYBA = 'ryba', PECENA_RYBA = 'pecenaRyba', UZENE = 'uzeneMaso', UZENA_RYBA = 'uzenaRyba', ZKAZENE = 'zkazene', UDICE = 'udice';
 const JEDINE = new Set([OSTEP, KRESADLO, JEHLA, ODEV, VAK, CEPICE, BOTY, BRUSLE, SANE, PILA, OCEL_PILA, UDICE, VOR, CLUN, VUZ, LOKOMOTIVA, AUTO, MOTOR, KAROSERIE, KOLA_AUTA, 'paka', 'kleste', 'teplomer', 'kompas']);
@@ -357,6 +358,9 @@ const RECEPTY = [
   { n: 'Dřevěné uhlí ×2',  dava: [UHLI, 2],         potreba: [[KMEN, 2]], kde: 'ohniste', objev: 'ohen' },
   { n: 'Smažené vejce',    dava: [SMAZENE, 1],      potreba: [[VEJCE, 1]], kde: 'ohniste', objev: 'ohen' },
   { n: 'Chléb',            dava: [CHLEB, 1],        potreba: [[OBILI, 3]], kde: 'ohniste', objev: 'zemedelstvi' },
+  { n: 'Kožená láhev',     dava: [LAHEV, 1],        potreba: [[KOZESINA, 1]], nutne: [JEHLA], kde: 'ruka', objev: 'odev' },
+  { n: 'Velký hliněný džbán', dava: [DZBAN, 1],     potreba: [[HLINA, 6]], kde: 'ohniste', objev: 'keramika' },
+  { n: 'Plechový kbelík',  dava: [KBELIK, 1],       potreba: [[ZELEZO, 2]], kde: 'kovadlina', objev: 'zelezo' },
   { n: 'Syrový hrnec',     dava: [SUROVY_HRNEC, 1], potreba: [[HLINA, 3]], kde: 'ruka', objev: 'keramika' },
   { n: 'Vypálený hrnec',   dava: [HRNEC, 1],        potreba: [[SUROVY_HRNEC, 1], [POLENO, 2]], kde: 'ohniste', objev: 'keramika' },
   { n: 'Převařená voda',   dava: [HRNEC_CISTA, 1],  potreba: [[HRNEC_VODA, 1]], kde: 'ohniste', objev: 'keramika' },
@@ -422,7 +426,7 @@ for (const r of receptyObvodu({ KLACKY, KAMEN, UHLI, POCHODEN, ZELEZO })) {
   RECEPTY.push({ ...r, objev: 'elektrina' });
 }
 for (const r of RECEPTY) if (!r.kde) r.kde = 'truhlarna';      // nástroje
-const PORADI_BATOHU = [KMEN, POLENO, PRKNA, KLACKY, UHLI, PILA, OCEL_PILA, BRUSLE, SANE, UDICE, RYBA, PECENA_RYBA, UZENE, UZENA_RYBA, ZKAZENE, SUROVY_HRNEC, HRNEC, HRNEC_VODA, HRNEC_CISTA, POLEVKA, VOR, CLUN,
+const PORADI_BATOHU = [KMEN, POLENO, PRKNA, KLACKY, UHLI, PILA, OCEL_PILA, BRUSLE, SANE, UDICE, RYBA, PECENA_RYBA, UZENE, UZENA_RYBA, ZKAZENE, SUROVY_HRNEC, HRNEC, HRNEC_VODA, HRNEC_CISTA, LAHEV, LAHEV_CISTA, KBELIK, KBELIK_VODA, DZBAN, DZBAN_VODA, POLEVKA, VOR, CLUN,
   MALBA_MAMUT, MALBA_SOB, MALBA_KUN, MALBA_RUKA, KOLO, VUZ, MINCE, LOKOMOTIVA, MOTOR, KAROSERIE, KOLA_AUTA, AUTO, LIH, KOVADLINA, CEDULE, TRZISTE, VODNI_KOLO, KOLEJ, KOMIN,
   MED_JIDLO, VOSK, CAJ_HERMANEK, CAJ_MATA, HERMANEK, JITROCEL, MATA, UL, PAKA, KLESTE, TEPLOMER, KOMPAS, POLENO_SUCHE, KLADKA, PULBLOK, SLUNECNI_HODINY, CLANEK, MLYN, ZELEZO, ZELEZO_RUDA, POCHODEN, TRUHLARNA, PEC, POSTEL, PAZOUREK, KRESADLO, OSTEP, JEHLA, ODEV, CEPICE, BOTY, VAK, MASO, PECENE, KOZESINA, KOST, SNIH, SNIH_BLOK, LED, TRUHLA, SKLAD, HRANICE, SPALEK, KOZLIK, MED_RUDA, CIN_RUDA, MED, CIN, BRONZ, OCEL, OHNISTE, VYSOKA_PEC, CHLEB, JABLKO, HRUSKA, SVESTKA, SMAZENE, BUCHTA, MLEKO, VEJCE, OBILI, SEMINKA, VLNA, PLOT, ZEBRIK, ...PALETA_OBVODU, HLINA, PISEK, KAMEN, CIHLY, LISTI, SKLO];
 const NAZVY_PREDMETU = { [KLACKY]: 'Klacky', [UHLI]: 'Uhlí', [ZELEZO]: 'Železo', [SEMINKA]: 'Semínka', [OBILI]: 'Obilí', [JABLKO]: 'Jablko',
@@ -432,7 +436,7 @@ const NAZVY_PREDMETU = { [KLACKY]: 'Klacky', [UHLI]: 'Uhlí', [ZELEZO]: 'Železo
   [JEHLA]: 'Kostěná jehla', [ODEV]: 'Kožešinový oděv', [VAK]: 'Kožený vak', [SNIH]: 'Sněhová koule', [CEPICE]: 'Kožešinová čepice', [BOTY]: 'Kožešinové boty',
   [POLENO]: 'Poleno', [BRUSLE]: 'Kostěné brusle', [SANE]: 'Sáně', [PILA]: 'Bronzová pila', [OCEL_PILA]: 'Ocelová pila',
   [RYBA]: 'Syrová ryba', [PECENA_RYBA]: 'Pečená ryba', [UZENE]: 'Uzené maso', [UZENA_RYBA]: 'Uzená ryba', [ZKAZENE]: 'Zkažené jídlo', [UDICE]: 'Udice',
-  [SUROVY_HRNEC]: 'Syrový hliněný hrnec', [HRNEC]: 'Hrnec', [HRNEC_VODA]: 'Hrnec s vodou z jezera', [HRNEC_CISTA]: 'Hrnec čisté vody', [POLEVKA]: 'Polévka', [VOR]: 'Vor', [CLUN]: 'Vydlabaný člun',
+  [SUROVY_HRNEC]: 'Syrový hliněný hrnec', [HRNEC]: 'Hrnec', [HRNEC_VODA]: 'Hrnec s vodou z jezera', [HRNEC_CISTA]: 'Hrnec čisté vody', [LAHEV]: 'Kožená láhev', [LAHEV_CISTA]: 'Láhev čisté vody', [KBELIK]: 'Plechový kbelík', [KBELIK_VODA]: 'Kbelík s vodou', [DZBAN]: 'Velký hliněný džbán', [DZBAN_VODA]: 'Džbán s vodou', [POLEVKA]: 'Polévka', [VOR]: 'Vor', [CLUN]: 'Vydlabaný člun',
   [PAKA]: 'Páka', [KLESTE]: 'Kovářské kleště', [TEPLOMER]: 'Teploměr', [KOMPAS]: 'Kompas', [POLENO_SUCHE]: 'Suché poleno',
   [MED_JIDLO]: 'Med', [VOSK]: 'Včelí vosk', [CAJ_HERMANEK]: 'Heřmánkový čaj', [CAJ_MATA]: 'Mátový čaj',
   [KOLO]: 'Dřevěné kolo', [VUZ]: 'Vůz', [MINCE]: 'Mince', [LOKOMOTIVA]: 'Parní lokomotiva', [MOTOR]: 'Motor', [KAROSERIE]: 'Karoserie', [KOLA_AUTA]: 'Kola auta', [AUTO]: 'Auto', [LIH]: 'Líh (palivo)' };
@@ -525,7 +529,7 @@ export default {
     // Podzemí bez pochodní je tma. Listí a průhledné bloky světlo pouští.
     const svetlo = new Uint8Array(NX * NY * NZ);
     const LISTOVE = new Set([LISTI, LISTI_JABLKA, LISTI_HRUSKY, LISTI_SVESTKY]);
-    const nepropousti = (id) => !!id && !!BL[id]?.pevny && !BL[id].pruhl && !BL[id].kytka && !LISTOVE.has(id);
+    const nepropousti = (id) => !!id && !!BL[id]?.pevny && !BL[id].pruhl && !BL[id].kytka && !LISTOVE.has(id) && (BL[id].vyska ?? 1) >= 1;   // snížený blok světlo propustí (žádný stín za ním)
     const JASY = Array.from({ length: 16 }, (_, l) => 0.05 + 0.95 * (l / 15) ** 1.5);
     // přepočítá světlo v obdélníku [x0..x1] × [z0..z1]; počítá se v okolí širším o `okraj`
     function prepocitejSvetlo(x0, x1, z0, z1, okraj) {
@@ -538,7 +542,7 @@ export default {
         let nebe = true;
         for (let y = NY - 1; y >= 0; y--) {
           const id = svetData[(y * NZ + z) * NX + x], i = li(x, y, z);
-          if (nebe && nepropousti(id)) nebe = false;
+          if (nebe && nepropousti(id) && !(tvarIdx.size && tvarIdx.has((y * NZ + z) * NX + x))) nebe = false;
           if (nebe) L[i] = 15;
           if (id && BL[id]?.sviti) { L[i] = Math.max(L[i], 14); fronta.push(x, y, z); }
         }
@@ -860,6 +864,17 @@ export default {
       } else if (id === BUCHTA) {
         for (let y = 6; y < 14; y++) for (let x = 2; x < 14; x++) bod(x, y, y < 8 ? '#f4e0b0' : y === 13 ? '#a8682a' : '#d89a50');
         bod(5, 5, '#c03030'); bod(10, 5, '#c03030'); bod(5, 4, '#4a9a3a'); bod(10, 4, '#4a9a3a');
+      } else if ([LAHEV, LAHEV_CISTA].includes(id)) {
+        for (let y = 5; y < 15; y++) for (let x = 0; x < 16; x++) if (Math.abs(x - 7.5) < (y < 7 ? 2 : 4.5)) bod(x, y, y === 14 ? '#5a3a1e' : '#8a5a30');
+        for (let y = 2; y < 5; y++) { bod(7, y, '#5a3a1e'); bod(8, y, '#5a3a1e'); }
+        if (id === LAHEV_CISTA) for (let x = 5; x < 11; x++) bod(x, 9, '#8ad0ff');
+      } else if ([KBELIK, KBELIK_VODA].includes(id)) {
+        for (let y = 5; y < 15; y++) for (let x = 0; x < 16; x++) if (Math.abs(x - 7.5) < 5.5 - (y - 5) * 0.2) bod(x, y, x % 3 ? '#a8b0b8' : '#7a828a');
+        for (let x = 3; x < 13; x++) bod(x, 2 + Math.round(Math.abs(x - 7.5) * 0.4), '#5a6068');
+        if (id === KBELIK_VODA) for (let x = 3; x < 13; x++) bod(x, 5, '#4a8ad0');
+      } else if ([DZBAN, DZBAN_VODA].includes(id)) {
+        for (let y = 2; y < 16; y++) { const w = y < 4 ? 3 : 6.5 - Math.abs(y - 10) * 0.45; for (let x = 0; x < 16; x++) if (Math.abs(x - 7.5) < w) bod(x, y, (y === 7 || y === 12) && x % 2 ? '#7a3e1a' : '#b8683a'); }
+        if (id === DZBAN_VODA) for (let x = 5; x < 11; x++) bod(x, 2, '#5a7a8a');
       } else if ([SUROVY_HRNEC, HRNEC, HRNEC_VODA, HRNEC_CISTA, POLEVKA].includes(id)) {
         const [a, tm] = id === SUROVY_HRNEC ? ['#9a8a74', '#6a5e4e'] : ['#c0703a', '#7a3e1a'];
         for (let y = 3; y < 15; y++) {
@@ -1335,6 +1350,44 @@ export default {
       return s1 && s2 ? 3 : (s1 ? 1 : 0) + (s2 ? 1 : 0) + (r ? 1 : 0);
     };
     const AO = [1, 0.8, 0.66, 0.52];
+    // dělený blok: až 4 kvádříky (sloupky 0,5 × 0,5, výška po čtvrtinách); voda v něm sahá do 0,88
+    function kresliTvar(o, oVoda, x, y, z, def, tv, uv, nadrzL) {
+      const vodaV = nadrzL != null ? hladina(tv, nadrzL) : hladina(tv, truhly.get('tvar,' + x + ',' + y + ',' + z)?.vodaL || 0);
+      const kvadr = (oo, x0, y0, z0, x1, y1, z1, tiles, vidim, svit) => {
+        for (const f of STENY) {
+          if (!vidim(f)) continue;
+          const n = oo.p.length / 3, t = tiles[f.k];
+          const st = f.s * f.s * svit;
+          for (const [px, py, pz, ux, uy] of f.c) {
+            const X = px ? x1 : x0, Y = py ? y1 : y0, Z = pz ? z1 : z0;
+            oo.p.push(x + X, y + Y, z + Z);
+            // výřez dlaždice podle polohy (aby textura nebyla zmáčknutá)
+            const [ua, va] = uv(t, 0, 0), [ub, vb] = uv(t, 1, 1);
+            const uu = f.d[0] ? (pz ? z1 : z0) : (px ? x1 : x0), vv = f.d[1] ? (pz ? z1 : z0) : (py ? y1 : y0);
+            oo.u.push(ua + (ub - ua) * (f.d[0] < 0 || f.d[2] > 0 ? uu : uu), va + (vb - va) * (f.d[1] ? vv : vv));
+            oo.c.push(st, st, st);
+          }
+          oo.i.push(n, n + 1, n + 2, n + 2, n + 1, n + 3);
+        }
+      };
+      const svit = jasV(x, y + 1, z), venku = (dx, dy, dz) => { const id2 = get(x + dx, y + dy, z + dz); return pruhledny(id2) || (!!id2 && !!tvarBloku(x + dx, y + dy, z + dz)); };
+      for (let i = 0; i < 4; i++) {
+        const v = tv[i] / 4; if (v <= 0) continue;
+        const sx = (i & 1) * 0.5, sz = (i >> 1) * 0.5;
+        kvadr(o, sx, 0, sz, sx + 0.5, v, sz + 0.5, def.t, (f) => {
+          if (f.d[1] === 1) return v < 1 || venku(0, 1, 0);
+          if (f.d[1] === -1) return venku(0, -1, 0);
+          const j = (i & 1) + f.d[0], k = (i >> 1) + f.d[2];
+          if (j < 0 || j > 1 || k < 0 || k > 1) return venku(f.d[0], 0, f.d[2]);    // vnější stěna bloku
+          return tv[j + k * 2] < tv[i];                                                // vnitřní: jen když je soused nižší
+        }, svit);
+      }
+      if (vodaV) for (let i = 0; i < 4; i++) {                                         // hladina nad nižšími sloupky
+        const v = tv[i] / 4; if (v >= vodaV - 0.005) continue;
+        const sx = (i & 1) * 0.5, sz = (i >> 1) * 0.5;
+        kvadr(oVoda, sx, v, sz, sx + 0.5, vodaV, sz + 0.5, BL[VODA].t, (f) => f.d[1] === 1, 1);
+      }
+    }
     function postavKus(cx, cz) {
       const out = [0, 1, 2, 3, 4].map(() => ({ p: [], u: [], c: [], i: [] }));   // 0 pevné, 1 průhledné, 2 kytky, 3 svítící, 4 svítící kytky
       const e = .002;
@@ -1358,9 +1411,11 @@ export default {
           continue;
         }
         const pr = !!def.pruhl, o = out[pr ? 1 : def.sviti ? 3 : 0];
+        const tv = tvarIdx.size ? tvarBloku(x, y, z) : null;
+        if (tv) { kresliTvar(o, out[1], x, y, z, def, tv, uv); continue; }
         for (const f of STENY) {
           const sous = get(x + f.d[0], y + f.d[1], z + f.d[2]);
-          const ukaz = pr ? (!sous || (sous !== id && pruhledny(sous))) : pruhledny(sous);   // za kulatým kmenem je vidět
+          const ukaz = pr ? (!sous || (sous !== id && pruhledny(sous))) : pruhledny(sous) || (tvarIdx.size > 0 && !!sous && !!tvarBloku(x + f.d[0], y + f.d[1], z + f.d[2]));   // za kulatým kmenem je vidět
           const vys = def.vyska ?? 1;
           if (!ukaz && !(vys < 1 && f.d[1] === 1)) continue;          // vršek nižšího bloku je vidět vždy
           const t = def.t[f.k], n = o.p.length / 3, st = f.s * f.s * (def.sviti ? 1 : jasV(x + f.d[0], y + f.d[1], z + f.d[2]));   // stín a světlo
@@ -1376,6 +1431,12 @@ export default {
           if (ao[0] + ao[3] < ao[1] + ao[2]) o.i.push(n, n + 1, n + 3, n, n + 3, n + 2);   // úhlopříčka podle stínu, ať roh nebliká
           else o.i.push(n, n + 1, n + 2, n + 2, n + 1, n + 3);
         }
+      }
+      for (const [k, ob] of truhly) {                  // voda v jamkách (nádrže) v tomto kousku
+        if (!k.startsWith('nadrz,')) continue;
+        const [, x, y, z] = k.split(',').map(Number);
+        if (x < cx * CH || x >= cx * CH + CH || z < cz * CH || z >= cz * CH + CH || get(x, y, z)) continue;
+        kresliTvar(out[1], out[1], x, y, z, BL[VODA], [0, 0, 0, 0], uv, ob.vodaL);
       }
       const slot = kusy[cx + cz * NCX] || (kusy[cx + cz * NCX] = [null, null, null, null, null]);
       postavene.add(cx + cz * NCX);
@@ -1396,6 +1457,7 @@ export default {
     // Kousky daleko od hráče se nestaví vůbec a hotové se schovají (dál je stejně mlha).
     const postavene = new Set();
     function postavVse() {                         // nový nebo přegenerovaný svět: všechno postavit znovu
+      obnovTvarIdx();
       prepocitejSvetlo(0, NX - 1, 0, NZ - 1, 0);
       postavene.clear();
       for (const slot of kusy) if (slot) for (const m of slot) if (m) m.visible = false;
@@ -1427,7 +1489,129 @@ export default {
       return s;
     }
     const prestavOkoli = (x, z) => prestavOblast(x, x, z, z);
+    // ---------- dělené bloky: 2 × 2 sloupky v půdorysu, každý 0–4 čtvrtiny výšky ----------
+    //  Tvar je v `truhly` pod klíčem 'tvar,x,y,z' → ukládá se i sdílí ve společném světě. Materiál (id) zůstává.
+    const DELITELNE = new Set([TRAVA, HLINA, PISEK, KAMEN, PRKNA, CIHLY, SNIH_BLOK, SNIH_TRAVA, ZELEZITA_PUDA, MEDENKA, CINOVY_STERK, UHELNY_VYCHOZ, POLE, LED, HLINA_PUL]);
+    const tvarIdx = new Set();                         // idx bloků s tvarem (rychle pro světlo)
+    const tvarBloku = (x, y, z) => (tvarIdx.size && tvarIdx.has(idx(x, y, z)) ? truhly.get('tvar,' + x + ',' + y + ',' + z)?.h : null) || null;
+    function obnovTvarIdx() { tvarIdx.clear(); for (const k of truhly.keys()) if (k.startsWith('tvar,')) { const [, x, y, z] = k.split(',').map(Number); tvarIdx.add(idx(x, y, z)); } }
+    function nastavTvar(x, y, z, h) {
+      const k = 'tvar,' + x + ',' + y + ',' + z;
+      if (h && h.some((v) => v < 4)) { const o = { h: h.slice() }; truhly.set(k, o); tvarIdx.add(idx(x, y, z)); sit?.posliTruhlu?.(k, o); }
+      else if (truhly.has(k)) { truhly.delete(k); tvarIdx.delete(idx(x, y, z)); sit?.posliTruhlu?.(k, null); }
+      else return;
+      prestavOblast(x, x, z, z);
+    }
+    // sloupek (0–3) podle místa, kam paprsek trefil
+    function sloupekZasahu(h) {
+      const p = h.p || [h.x + 0.5, h.y + 0.5, h.z + 0.5];
+      const fx = p[0] - h.n[0] * 0.01 - h.x, fz = p[2] - h.n[2] * 0.01 - h.z;
+      return (fx >= 0.5 ? 1 : 0) + (fz >= 0.5 ? 2 : 0);
+    }
+    function ubercast(h) {
+      if (!DELITELNE.has(h.id)) return false;
+      const nastr = NASTROJE[drzim()]?.druh, potreba = TEZBA[h.id]?.nastroj;
+      if (!nastr || nastr !== potreba) return false;                // jen správný nástroj ubírá po kouscích (lopata hlínu, krumpáč kámen)
+      if (get(h.x, h.y + 1, h.z) && !tvarBloku(h.x, h.y, h.z)) return false;   // když na bloku něco stojí, vytěží se celý
+      const t2 = tvarBloku(h.x, h.y, h.z)?.slice() || [4, 4, 4, 4];
+      let s2 = sloupekZasahu(h);
+      if (!t2[s2]) s2 = t2.indexOf(Math.max(...t2));
+      t2[s2]--;
+      if (Math.max(...t2) <= 0) { nastavTvar(h.x, h.y, h.z, null); return false; }   // poslední kousek → normální vytěžení (dá materiál)
+      nastavTvar(h.x, h.y, h.z, t2);
+      zkontrolujVodu(h.x, h.y, h.z);
+      if (!statek.vrstvy) { statek.vrstvy = 1; ukazZpravu('Blok se dá ubírat po kouscích: půdorys má 4 díly a každý 4 vrstvy. Lopata bere hlínu a písek, krumpáč kámen. Celý materiál dostaneš, až zmizí poslední kousek.', true); }
+      return true;
+    }
+    function pridejCast(h) {
+      const t2 = tvarBloku(h.x, h.y, h.z)?.slice(); if (!t2) return false;
+      let s2 = h.n[1] === 1 ? sloupekZasahu(h) : t2.indexOf(Math.min(...t2));
+      if (t2[s2] >= 4) s2 = t2.indexOf(Math.min(...t2));
+      if (t2[s2] >= 4) return false;
+      t2[s2]++; nastavTvar(h.x, h.y, h.z, t2); return true;
+    }
+    // ---------- voda po litrech: 1 blok = 100 l ----------
+    //  Nádoby: hrnec 5 l, kožená láhev 1 l, plechový kbelík 10 l, velký hliněný džbán 20 l.
+    //  Do vyhloubeného bloku (tvar) nebo do jamky (prázdné místo na zemi = nádrž) se lije po litrech, hladina roste.
+    const NADOBY = {
+      [HRNEC]: { kap: 5, plna: HRNEC_VODA }, [HRNEC_VODA]: { kap: 5, prazdna: HRNEC }, [HRNEC_CISTA]: { kap: 5, prazdna: HRNEC, cista: 1 },
+      [LAHEV]: { kap: 1, plna: LAHEV_CISTA }, [LAHEV_CISTA]: { kap: 1, prazdna: LAHEV, cista: 1 },
+      [KBELIK]: { kap: 10, plna: KBELIK_VODA }, [KBELIK_VODA]: { kap: 10, prazdna: KBELIK },
+      [DZBAN]: { kap: 20, plna: DZBAN_VODA }, [DZBAN_VODA]: { kap: 20, prazdna: DZBAN },
+    };
+    const DOUSEK = 0.5;                                // jeden doušek = půl litru
+    const objemBunky = (tv) => tv.reduce((a, h2) => a + (4 - h2) * 6.25, 0);     // volné místo v litrech (sloupek ¼ plochy, ¼ výšky = 6,25 l)
+    function hladina(tv, L) {                          // výška hladiny (0–1) pro L litrů v bloku s tvarem tv
+      if (L <= 0) return 0;
+      let lo = 0, hi = 1;
+      for (let k = 0; k < 20; k++) { const m = (lo + hi) / 2, v = tv.reduce((a, h2) => a + 25 * Math.max(0, m - h2 / 4), 0); if (v < L) lo = m; else hi = m; }
+      return Math.min(0.97, hi);
+    }
+    const otevrena = (id) => (pocet(id) > 0 ? statek.nadoby?.[id] ?? NADOBY[id]?.kap : NADOBY[id]?.kap);    // kolik litrů je v rozpité nádobě
+    function ubyvaZNadoby(id, l) {                     // odlije l litrů z nádoby v ruce; vrátí, kolik opravdu
+      statek.nadoby = statek.nadoby || {};
+      const zbylo = otevrena(id), vzal = Math.min(zbylo, l);
+      if (zbylo - vzal <= 0.01) { delete statek.nadoby[id]; pridej(id, -1); pridej(NADOBY[id].prazdna, 1); }
+      else statek.nadoby[id] = +(zbylo - vzal).toFixed(2);
+      return vzal;
+    }
+    function naplnNadobu(id, l) {                      // prázdnou nádobu naplní l litry (může být jen částečně)
+      const n = NADOBY[id]; if (!n?.plna) return;
+      pridej(id, -1); pridej(n.plna, 1);
+      statek.nadoby = statek.nadoby || {};
+      if (l < NADOBY[n.plna].kap - 0.01) statek.nadoby[n.plna] = +l.toFixed(2); else delete statek.nadoby[n.plna];
+    }
+    // nádrž = voda v jamce na zemi (prázdná buňka, pod ní pevná zem); plná 100 l se změní na vodní blok
+    const klicNadrze = (x, y, z) => 'nadrz,' + x + ',' + y + ',' + z;
+    function vodaVBunce(x, y, z) {                     // { k, tv, L, max } pro tvar nebo nádrž
+      if (tvarBloku(x, y, z)) { const tv = tvarBloku(x, y, z), k = 'tvar,' + x + ',' + y + ',' + z; return { k, tv, L: truhly.get(k)?.vodaL || 0, max: objemBunky(tv) }; }
+      if (!get(x, y, z) && pevne(x, y - 1, z)) { const k = klicNadrze(x, y, z); return { k, tv: [0, 0, 0, 0], L: truhly.get(k)?.vodaL || 0, max: 100, nadrz: true }; }
+      return null;
+    }
+    function nastavVoduVBunce(b, x, y, z, L) {
+      L = Math.max(0, Math.min(b.max, L));
+      if (b.nadrz && L >= 99.5) { truhly.delete(b.k); sit?.posliTruhlu?.(b.k, null); nastavBlok(x, y, z, VODA); return; }
+      const o2 = b.nadrz ? (L > 0.05 ? { vodaL: +L.toFixed(2) } : null) : { ...truhly.get(b.k), vodaL: +L.toFixed(2) };
+      if (o2) truhly.set(b.k, o2); else truhly.delete(b.k);
+      sit?.posliTruhlu?.(b.k, o2); prestavOblast(x, x, z, z);
+    }
+    // kam míří nádoba: na vyhloubený blok, nebo na zem (jamka nad ní)
+    function cilNadoby(ray) {
+      const h = trefBlok(ray); if (!h || h.vzdalenost > 5) return null;
+      let b = vodaVBunce(h.x, h.y, h.z); if (b) return { b, x: h.x, y: h.y, z: h.z };
+      b = vodaVBunce(h.x, h.y + 1, h.z); if (b) return { b, x: h.x, y: h.y + 1, z: h.z };
+      return null;
+    }
+    function pouzijNadobu(id, ray, voda) {
+      const n = NADOBY[id]; if (!n || pocet(id) <= 0) return false;
+      const cil = cilNadoby(ray);
+      if (n.plna) {                                    // prázdná: nabrat z jezera/řeky (nekonečné) nebo z nádrže
+        if (voda) { naplnNadobu(id, n.kap); ukazZpravu('Nabral(a) jsi ' + n.kap + ' l vody.' + (id === HRNEC ? ' Před pitím ji převař na ohništi.' : ''), true); }
+        else if (id === LAHEV && pocet(HRNEC_CISTA) > 0) { const l = ubyvaZNadoby(HRNEC_CISTA, 1); naplnNadobu(LAHEV, l); ukazZpravu('Do láhve jsi přelil(a) ' + l.toString().replace('.', ',') + ' l převařené vody. Je na cesty.', true); }
+        else if (cil && cil.b.L > 0.05) { const l = Math.min(n.kap, cil.b.L); nastavVoduVBunce(cil.b, cil.x, cil.y, cil.z, cil.b.L - l); naplnNadobu(id, l); ukazZpravu('Nabral(a) jsi ' + l.toFixed(1).replace('.', ',') + ' l. V nádrži zbývá ' + Math.round(cil.b.L - l) + ' l.', true); }
+        else return false;
+        machni(); aktualizujVyber(); prekresli(); uloz(); return true;
+      }
+      // plná: nalít do nádrže / záhonu, jinak se napít
+      if (cil && cil.b.L < cil.b.max - 0.05 && !(n.cista && !pocet(KBELIK_VODA) && false)) {
+        if (cil.b.nadrz && !statek.nadrzNapoveda) { statek.nadrzNapoveda = 1; ukazZpravu('Liješ vodu do jamky. Celý blok je 100 l (= 0,1 m³, váží 100 kg), takže musíš chodit víckrát – hladina pomalu stoupá. Do hlíny a písku se voda pomalu vsakuje.', true); }
+        const l = ubyvaZNadoby(id, Math.min(otevrena(id), cil.b.max - cil.b.L));
+        nastavVoduVBunce(cil.b, cil.x, cil.y, cil.z, cil.b.L + l);
+        if (!cil.b.nadrz || cil.b.L + l < 99.5) ukazZpravu('Nalil(a) jsi ' + l.toFixed(1).replace('.', ',') + ' l. Je tam ' + Math.round(cil.b.L + l) + ' / ' + Math.round(cil.b.max) + ' l.', true);
+        else ukazZpravu('Jamka je plná: V = 100 l = 0,1 m³, m = ρ · V = 1 kg/l · 100 l = 100 kg vody. Celý blok!', true);
+        machni(); aktualizujVyber(); prekresli(); uloz(); return true;
+      }
+      if (napij(2, null)) {                            // doušek 0,5 l = 2 dílky žízně
+        ubyvaZNadoby(id, DOUSEK);
+        if (!n.cista && Math.random() < 0.25) zran(1, 'Nepřevařená voda – bolí tě břicho. Příště ji převař.');
+        else ukazZpravu('Napil(a) ses (0,5 l). ' + (pocet(id) ? 'V nádobě zbývá ' + otevrena(id).toString().replace('.', ',') + ' l.' : 'Nádoba je prázdná.'), true);
+        aktualizujVyber();
+      }
+      return true;
+    }
     function nastavBlok(x, y, z, id) {
+      if (tvarIdx.has(idx(x, y, z))) nastavTvar(x, y, z, null);
+      if (id && truhly.has('nadrz,' + x + ',' + y + ',' + z)) { truhly.delete('nadrz,' + x + ',' + y + ',' + z); sit?.posliTruhlu?.('nadrz,' + x + ',' + y + ',' + z, null); }   // jiný blok = tvar pryč
       const ulozit = jeObvod(id) ? bezStavu(id) : id;
       setRaw(x, y, z, id); zmeny.set(x + ',' + y + ',' + z, ulozit);
       prestavOkoli(x, z); uloz();
@@ -1615,7 +1799,15 @@ export default {
       for (let y = Math.floor(p.y); y <= Math.floor(p.y + VYSKA - 1e-4); y++)
         for (let z = Math.floor(p.z - SIRKA); z <= Math.floor(p.z + SIRKA - 1e-4); z++)
           for (let x = Math.floor(p.x - SIRKA); x <= Math.floor(p.x + SIRKA - 1e-4); x++)
-            if (pevne(x, y, z)) return true;
+            if (pevne(x, y, z)) {
+              const tv = tvarIdx.size ? tvarBloku(x, y, z) : null;
+              if (!tv) return true;
+              for (let i = 0; i < 4; i++) {                            // dělený blok: srážka jen se skutečnými sloupky
+                if (!tv[i]) continue;
+                const x0 = x + (i & 1) * 0.5, z0 = z + (i >> 1) * 0.5;
+                if (p.x + SIRKA > x0 && p.x - SIRKA < x0 + 0.5 && p.z + SIRKA > z0 && p.z - SIRKA < z0 + 0.5 && p.y < y + tv[i] / 4 - 1e-4) return true;
+              }
+            }
       return false;
     }
     function posunOsa(a, d) {
@@ -1637,6 +1829,10 @@ export default {
       if (!d) return;
       const pred = H.pos.clone();
       if (!posunOsa(a, d) || !H.zem) return;
+      for (const krok of [0.26, 0.51]) {                         // malý schod (dělený blok) vyleze hned
+        H.pos.copy(pred); H.pos.y += krok;
+        if (!narazi() && !posunOsa(a, d)) return;
+      }
       H.pos.copy(pred); H.pos.y += 1.01;
       if (narazi()) { H.pos.copy(pred); posunOsa(a, d); return; }
       if (posunOsa(a, d)) { H.pos.copy(pred); posunOsa(a, d); }
@@ -2272,6 +2468,7 @@ export default {
       const klic = h.x + ',' + h.y + ',' + h.z;
       if (tezba.klic !== klic) {
         tezba = { klic, x: h.x, y: h.y, z: h.z, postup: 0, info: casTezby(h.id) };
+        if (tezba.info?.cas && DELITELNE.has(h.id) && NASTROJE[drzim()]?.druh === TEZBA[h.id]?.nastroj) tezba.info.cas *= 0.3;   // kousek bloku jde rychle
         if (tezba.info?.nelze) ukazZpravu(tezba.info.zprava, false);
       }
       if (!tezba.info || tezba.info.nelze) return;
@@ -2438,7 +2635,7 @@ export default {
       if (jeKmen(h.id) && hra === 'preziti') setTimeout(() => kaceni(h), 0);
       let ziskal = t.dava;
       if (!ziskal && t.sance && Math.random() < t.sance[1]) ziskal = t.sance[0];
-      vytez(h);
+      if (vytez(h) === 'cast') { prekresli(); uloz(); return; }   // jen kousek bloku – materiál dostaneš, až zmizí celý
       if (!ziskal) {                                   // z listí občas padne sazenice stromu
         const druhy = dilna.stromy.filter((s) => OVOCE_Z_LISTI[h.id] ? s.ovoce === DRUH_OVOCE[h.id] : s.listi && (BL[s.listi] ? s.listi : LISTI) === h.id);
         if (druhy.length && Math.random() < 0.12) ziskal = druhy[Math.floor(Math.random() * druhy.length)].id;
@@ -2648,7 +2845,24 @@ export default {
             if (Math.abs(px) <= pul && Math.abs(pz) <= pul && py <= vys) blizko = true; }
           nadNim = !blizko;
         }
-        if (id && !nadNim && (id !== VODA || sVodou) && !(sVodou && (BL[id]?.kytka || (BL[id]?.vyska ?? 1) < 0.5))) return { x, y, z, n, id, vzdalenost: t * (rezim === 'stul' ? STUL.meritko : 1) };
+        const tv = id && tvarIdx.size ? tvarBloku(x, y, z) : null;
+        if (tv) {                                                       // dělený blok: paprsek proti každému sloupku zvlášť
+          let nej = null;
+          for (let i = 0; i < 4; i++) {
+            if (!tv[i]) continue;
+            const b0 = [x + (i & 1) * 0.5, y, z + (i >> 1) * 0.5], b1 = [b0[0] + 0.5, y + tv[i] / 4, b0[2] + 0.5];
+            let tmin = -Infinity, tmax = Infinity, osa = -1;
+            const oo = [o.x, o.y, o.z], dd = [d.x, d.y, d.z];
+            for (let a = 0; a < 3; a++) {
+              if (Math.abs(dd[a]) < 1e-9) { if (oo[a] < b0[a] || oo[a] > b1[a]) { tmin = Infinity; break; } continue; }
+              let t1 = (b0[a] - oo[a]) / dd[a], t2 = (b1[a] - oo[a]) / dd[a]; if (t1 > t2) [t1, t2] = [t2, t1];
+              if (t1 > tmin) { tmin = t1; osa = a; } tmax = Math.min(tmax, t2);
+            }
+            if (tmin <= tmax && tmin >= 0 && (!nej || tmin < nej.t)) { const nn = [0, 0, 0]; if (osa >= 0) nn[osa] = -Math.sign(dd[osa]); nej = { t: tmin, n: nn }; }
+          }
+          if (nej) return { x, y, z, n: nej.n, id, p: [o.x + d.x * nej.t, o.y + d.y * nej.t, o.z + d.z * nej.t], vzdalenost: nej.t * (rezim === 'stul' ? STUL.meritko : 1) };
+        } else
+        if (id && !nadNim && (id !== VODA || sVodou) && !(sVodou && (BL[id]?.kytka || (BL[id]?.vyska ?? 1) < 0.5))) return { x, y, z, n, id, p: [o.x + d.x * t, o.y + d.y * t, o.z + d.z * t], vzdalenost: t * (rezim === 'stul' ? STUL.meritko : 1) };
         if (tx < ty && tx < tz) { x += sx; t = tx; tx += dx; n = [-sx, 0, 0]; }
         else if (ty < tz) { y += sy; t = ty; ty += dy; n = [0, -sy, 0]; }
         else { z += sz; t = tz; tz += dz; n = [0, 0, -sz]; }
@@ -2675,12 +2889,7 @@ export default {
       if (jeKmen(h.id)) pocitej('kmen');
       if (h.id === BALVAN && hra === 'preziti') ukazZpravu('Páka balvan odvalila! Rameno páky je 4× delší než k podpěře, tak stačila čtvrtinová síla (F₁ · r₁ = F₂ · r₂).', true);
       if ([UHLI_RUDA, ZELEZO_RUDA, MED_RUDA, CIN_RUDA].includes(h.id)) pocitej('ruda');
-      if (NASTROJE[drzim()]?.druh === 'lopata' && [TRAVA, HLINA, SNIH_TRAVA, POLE, ZELEZITA_PUDA, MEDENKA, UHELNY_VYCHOZ].includes(h.id) && !get(h.x, h.y + 1, h.z) && !(mokro && h.y <= MORE)) {
-        nastavBlok(h.x, h.y, h.z, HLINA_PUL);            // lopata bere hlínu po vrstvách: nejdřív horní půlku (drážka, svah, schod)
-        zkontrolujVodu(h.x, h.y, h.z);
-        if (!statek.vrstvy) { statek.vrstvy = 1; ukazZpravu('Lopatou ubíráš hlínu po vrstvách – nejdřív půl bloku. Vykopej dvě vrstvy a do drážky může natéct voda.', true); }
-        return;
-      }
+      if (ubercast(h)) return 'cast';                    // vhodný nástroj ubírá blok po kouscích (¼ výšky, ¼ půdorysu)
       nastavBlok(h.x, h.y, h.z, (jeLed(h.id) && get(h.x, h.y - 1, h.z) === VODA) || (mokro && h.y <= MORE) ? VODA : A);   // pod ledem je voda
       zkontrolujOkoli(h.x, h.y, h.z); zkontrolujVodu(h.x, h.y, h.z);          // co tam stálo, může spadnout; voda může vtéct
       // co stálo na vytěženém bloku (kytka, pochodeň, sníh, koleje, cedule, obilí, ohniště), nevisí ve vzduchu: spadne jako věc
@@ -2705,16 +2914,16 @@ export default {
         if ((vRuce === VOR || vRuce === CLUN) && pocet(vRuce) > 0) { if (voda) polozLod(vRuce, voda); else ukazZpravu('Loďku polož na vodu.', false); return; }
         if ((vRuce === LOKOMOTIVA || vRuce === AUTO) && pocet(vRuce) > 0) { polozVozidlo(vRuce, trefBlok(ray)); return; }
         if ((vRuce === SANE || vRuce === VUZ) && pocet(vRuce) > 0) { const hb = trefBlok(ray); if (hb && !get(hb.x, hb.y + 1, hb.z)) postavSane(hb.x + 0.5, hb.y + 1, hb.z + 0.5, vRuce); return; }
-        if (vRuce === HRNEC && pocet(HRNEC) > 0 && voda) { pridej(HRNEC, -1); pridej(HRNEC_VODA, 1); aktualizujVyber(); machni(); ukazZpravu('Nabral(a) jsi vodu. Před pitím ji převař na ohništi.', true); prekresli(); uloz(); return; }
+        if (pouzijNadobu(vRuce, ray, voda)) return;
         if ((vRuce == null || pocet(vRuce) <= 0) && voda) { napijZVody(voda); return; }
+        if (vRuce == null || pocet(vRuce) <= 0) { const c = cilNadoby(ray); if (c && c.b.L >= DOUSEK && napij(2, 'Napil(a) ses z dlaní (0,5 l). Zbývá ' + Math.round(c.b.L - DOUSEK) + ' l.')) { nastavVoduVBunce(c.b, c.x, c.y, c.z, c.b.L - DOUSEK); return; } }
         if ((vRuce === HERMANEK || vRuce === JITROCEL || vRuce === MATA) && pocet(vRuce) > 0 && !(trefBlok(ray)?.id in { [OHNISTE]: 1, [OHEN_HORI]: 1 })) { pouzijBylinu(vRuce); return; }
         if ((vRuce === CAJ_HERMANEK || vRuce === CAJ_MATA) && pocet(vRuce) > 0) {
           pridej(vRuce, -1); pridej(HRNEC, 1); statek.voda = Math.min(10, vody() + 3); posledniVoda = -1; aktualizujVyber(); machni(); zvuky.jidlo();
           if (!vylec(vRuce === CAJ_HERMANEK ? 'nachlazeni' : 'otrava', 999, vRuce === CAJ_HERMANEK ? 'Heřmánkový čaj tě zahřál a utišil kašel.' : 'Mátový čaj uklidnil žaludek.')) ukazZpravu('Dobrý čaj! (Léčí, když jsi nemocný.)', true);
           prekresli(); uloz(); return;
         }
-        if (vRuce === HRNEC_CISTA && pocet(HRNEC_CISTA) > 0) { if (napij(5, 'Čistá voda! Žízeň je pryč.')) { pridej(HRNEC_CISTA, -1); pridej(HRNEC, 1); aktualizujVyber(); } return; }
-        if (vRuce === HRNEC_VODA && pocet(HRNEC_VODA) > 0) { if (napij(4, null)) { pridej(HRNEC_VODA, -1); pridej(HRNEC, 1); aktualizujVyber(); if (Math.random() < 0.25) zran(1, 'Nepřevařená voda – bolí tě břicho. Příště ji převař.'); } return; }
+
         if (vRuce === SNIH && pocet(SNIH) > 0 && !(trefBlok(ray)?.id in { [OHNISTE]: 1, [OHEN_HORI]: 1 })) {
           if (napij(1, 'Sníh trochu zahnal žízeň, ale hodně tě ochladil. Lepší je rozpustit ho v hrnci u ohně.')) { pridej(SNIH, -1); teplo = Math.max(0, teplo - 1.5); aktualizujVyber(); }
           return;
@@ -2815,10 +3024,17 @@ export default {
         return;
       }
       const vRuce = drzim();
-      if (NASTROJE[vRuce]?.druh === 'lopata' && [TRAVA, HLINA, SNIH_TRAVA, PISEK, HLINA_PUL].includes(h.id) && !get(h.x, h.y + 1, h.z)) {   // skopnout půl bloku hlíny (svah, příkop)
-        nastavBlok(h.x, h.y, h.z, h.id === HLINA_PUL ? A : HLINA_PUL); pridej(HLINA, 1); machni();
-        zvuky.tezba(zvuky.materialBloku(HLINA, BL)); pustUlomky(h, 6, 0.6); zkontrolujOkoli(h.x, h.y, h.z); zkontrolujVodu(h.x, h.y, h.z);
-        if (!statek.skopnul) { statek.skopnul = 1; ukazZpravu('Lopatou jsi skopl(a) půl bloku hlíny. Tak uděláš svah, cestičku nebo příkop pro vodu.', true); }
+      const tvH = tvarBloku(h.x, h.y, h.z);
+      if (tvH && vRuce === h.id && pocet(vRuce) > 0) {   // stejným materiálem v ruce kousek přidáš zpátky
+        if (pridejCast(h)) { if (hra === 'preziti' && Math.random() < 0.25) pridej(vRuce, -1); machni(); aktualizujVyber(); prekresli(); uloz(); }
+        return;
+      }
+      if (NASTROJE[vRuce]?.druh === 'lopata' && DELITELNE.has(h.id) && TEZBA[h.id]?.nastroj === 'lopata' && !get(h.x, h.y + 1, h.z)) {   // pravým lopatou: snížit celý blok o čtvrtinu
+        const t2 = tvarBloku(h.x, h.y, h.z)?.slice() || [4, 4, 4, 4], max = Math.max(...t2);
+        for (let i = 0; i < 4; i++) if (t2[i] === max) t2[i]--;
+        if (Math.max(...t2) <= 0) { nastavBlok(h.x, h.y, h.z, A); pridej(TEZBA[h.id].dava ?? h.id, 1); } else nastavTvar(h.x, h.y, h.z, t2);
+        zvuky.tezba(zvuky.materialBloku(h.id, BL)); pustUlomky(h, 4, 0.4); machni(); zkontrolujVodu(h.x, h.y, h.z);
+        if (!statek.skopnul) { statek.skopnul = 1; ukazZpravu('Pravým tlačítkem lopatou snížíš celý blok o čtvrtinu. Levým (těžbou) ubereš jen jeden kousek – blok má 4 × 4 = 16 dílků. Materiál zůstane stejný.', true); }
         aktualizujVyber(); prekresli(); uloz(); return;
       }
       if (NASTROJE[vRuce]?.druh === 'motyka' && (h.id === TRAVA || h.id === HLINA)) {   // zorat pole
@@ -3250,7 +3466,11 @@ export default {
         ukazZpravu('Jsi zpátky ve svém světě.', true);
       },
       prijmiOhne: (o) => { for (const [k, v] of Object.entries(o || {})) if (typeof v === 'number') ohne.set(k.replace(/_/g, ','), v); },
-      prijmiTruhlu: (k, obsah) => { if (obsah && typeof obsah === 'object') truhly.set(k, obsah); else truhly.delete(k); },
+      prijmiTruhlu: (k, obsah) => {
+        if (obsah && typeof obsah === 'object') truhly.set(k, obsah); else truhly.delete(k);
+        if (k.startsWith('nadrz,')) { const [, x, , z] = k.split(',').map(Number); prestavOblast(x, x, z, z); }
+        if (k.startsWith('tvar,')) { const [, x, y, z] = k.split(',').map(Number); if (obsah) tvarIdx.add(idx(x, y, z)); else tvarIdx.delete(idx(x, y, z)); prestavOblast(x, x, z, z); }
+      },
       prijmiDar: ({ od, id, n }) => {
         const i2 = /^\d+$/.test(String(id)) ? +id : id;
         if (!nazevPredmetu(i2) || nazevPredmetu(i2) === '?' || !(n > 0)) return;
@@ -5268,7 +5488,7 @@ export default {
     const proud = new Map();                           // klíč → úroveň (0 = zdroj, vyšší = dál od zdroje)
     const tavna = new Map();                           // tající sníh: klíč → do kdy teče
     const louze = new Set();                           // stojatá voda po proudu (louže, zatopené údolí) – pomalu se vsakuje
-    let dalsiPramen = 0, dalsiVsak = 0;
+    let dalsiPramen = 0, dalsiVsak = 0, dalsiVsakJamky = 0;
     //  Pramen: z hory vyvěrá voda (podzemní voda tlačí ven). Tající sníh na slunci steče dolů.
     function aktualizujPrameny() {
       if (cas > dalsiPramen) {
@@ -5282,6 +5502,13 @@ export default {
         }
       }
       // vsakování: stojatá voda mizí do měkké půdy (písek rychle, hlína pomalu, skála ani cihly ne); v teple i odpařuje
+      if (cas > dalsiVsakJamky && (dalsiVsakJamky = cas + 6)) for (const [k, ob] of [...truhly]) {      // jamky s vodou: vsakují se do měkké půdy
+        if (!k.startsWith('nadrz,')) continue;
+        const [, x, y, z] = k.split(',').map(Number);
+        if (Math.hypot(x - H.pos.x, z - H.pos.z) > 40) continue;
+        const pod = get(x, y - 1, z), ub = pod === PISEK ? 1.5 : MEKKE.has(pod) ? 0.4 : 0;
+        if (ub && ridimSvet()) { const b = vodaVBunce(x, y, z); if (b) nastavVoduVBunce(b, x, y, z, ob.vodaL - ub); }
+      }
       if (cas > dalsiVsak && louze.size) {
         dalsiVsak = cas + 2;
         for (const k of [...louze].slice(0, 40)) {
@@ -5374,6 +5601,10 @@ export default {
           const ur = urovenVody(x, y, z);
           const dole = get(x, y - 1, z);
           const volno = (id2) => !id2 || BL[id2]?.kytka || jeSnih(id2);
+          if (tvarIdx.size) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {     // voda nateče do vedlejšího vyhloubeného bloku (žlab)
+            const t3 = tvarBloku(x + dx, y, z + dz), k3 = 'tvar,' + (x + dx) + ',' + y + ',' + (z + dz);
+            if (t3 && Math.min(...t3) < 4 && (truhly.get(k3)?.vodaL || 0) < objemBunky(t3) - 0.5) { const o3 = { ...truhly.get(k3), vodaL: objemBunky(t3) }; truhly.set(k3, o3); sit?.posliTruhlu?.(k3, o3); prestavOblast(x + dx, x + dx, z + dz, z + dz); }
+          }
           if (y > 0 && volno(dole)) { nastavBlok(x, y - 1, z, VODA); proud.set(klicB(x, y - 1, z), ur); zkontrolujVodu(x, y - 1, z); continue; }   // padá dolů bez ztráty
           if (dole !== VODA && !pevne(x, y - 1, z)) continue;
           const smery = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dz]) => volno(get(x + dx, y, z + dz)));
@@ -5455,7 +5686,7 @@ export default {
     }
 
     // ---------- váha nákladu ----------
-    const VAHA = { [KMEN]: 20, [KAMEN]: 15, [CIHLY]: 15, [PRKNA]: 5, [POLENO]: 3, [POLENO_SUCHE]: 2, [HLINA]: 12, [PISEK]: 14, [SNIH_BLOK]: 8, [LED]: 9,
+    const VAHA = { [HRNEC_VODA]: 6, [HRNEC_CISTA]: 6, [LAHEV_CISTA]: 1.2, [KBELIK_VODA]: 11.5, [DZBAN_VODA]: 24, [DZBAN]: 4, [KBELIK]: 1.5, [KMEN]: 20, [KAMEN]: 15, [CIHLY]: 15, [PRKNA]: 5, [POLENO]: 3, [POLENO_SUCHE]: 2, [HLINA]: 12, [PISEK]: 14, [SNIH_BLOK]: 8, [LED]: 9,
       [ZELEZO_RUDA]: 12, [MED_RUDA]: 12, [CIN_RUDA]: 12, [ZELEZO]: 8, [MED]: 9, [CIN]: 7, [BRONZ]: 9, [OCEL]: 8, [MINCE]: 0.2, [UHLI]: 2, [KLACKY]: 0.5,
       [KOZESINA]: 4, [MASO]: 2, [KOST]: 1, [SANE]: 15, [VUZ]: 60, [VOR]: 80, [CLUN]: 60, [AUTO]: 900, [LOKOMOTIVA]: 9000 };
     const NOSNOST = 120;                                // kg, kolik uneseš bez zpomalení
@@ -5495,6 +5726,7 @@ export default {
     }
     const prilohyHud = () => {
       const t = [];
+      if (NADOBY[drzim()] && pocet(drzim()) && rezim === 'uvnitr') { const n = NADOBY[drzim()]; const l = otevrena(drzim()); t.push('🫙 ' + (n.plna ? 'prázdná (objem ' + n.kap + ' l)' : 'V = ' + l.toString().replace('.', ',') + ' / ' + n.kap + ' l · m = ' + l.toString().replace('.', ',') + ' kg')); }
       if (pocet(KOMPAS) > 0 && rezim === 'uvnitr') {
         let zelezo = false; const px = Math.floor(H.pos.x), py = Math.floor(H.pos.y), pz = Math.floor(H.pos.z);
         for (let dy = -3; dy <= 2 && !zelezo; dy++) for (let dz = -3; dz <= 3 && !zelezo; dz++) for (let dx = -3; dx <= 3; dx++) { const id = get(px + dx, py + dy, pz + dz); if (id === ZELEZO_RUDA || id === ZELEZITA_PUDA || id === KOVADLINA || id === KOLEJ) { zelezo = true; break; } }
