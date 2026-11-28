@@ -5,7 +5,7 @@
 //  (pazourek, měděná ruda, železná ruda…) vyvolá OBJEV: kartu s krátkým
 //  výkladem a otázkou z fyziky, chemie, matematiky nebo přírodopisu.
 //  Správná odpověď odemkne nové recepty a posune hráče (tým) do dalšího
-//  věku. Otázky pro 4.–5. třídu; učitel je může v konzoli upravit
+//  věku. Otázky pro 6.–9. třídu; učitel je může v konzoli upravit
 //  (databáze `otazky/{objev}`, pole se stejným tvarem jako níže).
 // =====================================================================
 import * as THREE from 'three';

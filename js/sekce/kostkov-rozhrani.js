@@ -209,7 +209,7 @@ export function vytvorRozhrani(api) {
       const h3r = document.createElement('h3'); h3r.textContent = 'V ruce (6 míst)';
       const ruka = document.createElement('div'); ruka.className = 'kr-mala';
       s.lista.forEach((id, i) => ruka.append(misto(id, i, true)));
-      const h3b2 = document.createElement('h3'); h3b2.textContent = 'Batoh (' + s.vBatohu.length + ' míst' + (s.vBatohu.length < 12 ? ', s koženým vakem 12' : '') + ')';
+      const h3b2 = document.createElement('h3'); h3b2.textContent = 'Batoh (' + s.vBatohu.length + ' míst' + (s.vBatohu.length < 18 ? ', s koženým vakem 18' : '') + ')';
       const bat = document.createElement('div'); bat.className = 'kr-mala';
       s.vBatohu.forEach((id, j) => bat.append(misto(id, 6 + j, true)));
       const kos = document.createElement('div'); kos.className = 'kr-kos'; kos.textContent = '🗑 Sem přetáhni věc, kterou chceš vyhodit na zem';
