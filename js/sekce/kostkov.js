@@ -2521,6 +2521,14 @@ export default {
     const mirisNaPaletu = (ray) => { rc.ray.copy(ray); return rc.intersectObjects(tlacitkaPalety, false).some((z) => z.object.visible); };
 
     // Krokování po blocích (DDA). Vrací zasažený blok, stranu a vzdálenost ve scéně.
+    // jak vysoko blok opravdu sahá (pro míření, rámeček a praskliny): sníh, koleje, postel a nízké rostliny
+    const VYSKA_ROSTLIN = { [OBILI0]: 0.3, [OBILI0 + 1]: 0.5, [OBILI0 + 2]: 0.75, [OBILI_ZRALE]: 0.9, [POCHODEN]: 0.7, [OHNISTE]: 0.35,
+      [OHEN_HORI]: 0.8, [HERMANEK]: 0.5, [JITROCEL]: 0.45, [MATA]: 0.55 };
+    function vyskaZasahu(id) {
+      const b = BL[id]; if (!b) return 1;
+      if (b.kytka) return VYSKA_ROSTLIN[id] ?? (id === KRAPNIK_STROP || id === KRAPNIK_DNO || id === CEDULE || id === OHEN ? 1 : 0.6);
+      return b.vyska ?? 1;
+    }
     function trefBlok(ray, sVodou = false) {
       mapa.updateMatrixWorld(true);
       inv.copy(mapa.matrixWorld).invert();
@@ -2536,7 +2544,7 @@ export default {
       while (t <= max) {
         const id = get(x, y, z);
         // nízký blok (sníh, koleje, postel) trefí paprsek jen v jeho skutečné výšce, jinak letí dál k bloku za ním
-        const vys = id && !BL[id]?.kytka ? BL[id]?.vyska ?? 1 : 1;
+        const vys = id ? vyskaZasahu(id) : 1;
         const tDal = Math.min(tx, ty, tz), nadNim = vys < 1 && Math.min(o.y + d.y * t, o.y + d.y * tDal) > y + vys;
         if (id && !nadNim && (id !== VODA || sVodou) && !(sVodou && (BL[id]?.kytka || (BL[id]?.vyska ?? 1) < 0.5))) return { x, y, z, n, id, vzdalenost: t * (rezim === 'stul' ? STUL.meritko : 1) };
         if (tx < ty && tx < tz) { x += sx; t = tx; tx += dx; n = [-sx, 0, 0]; }
@@ -5373,7 +5381,8 @@ export default {
         if (tezim) tez(tezim.h, dt, tezim.gp, nasobek); else zrusTezbu();
         prasklina.visible = tezba.postup > 0;
         if (prasklina.visible) {
-          prasklina.position.set(tezba.x + .5, tezba.y + .5, tezba.z + .5);
+          const vysT = vyskaZasahu(get(tezba.x, tezba.y, tezba.z));
+          prasklina.scale.y = vysT; prasklina.position.set(tezba.x + .5, tezba.y + vysT / 2, tezba.z + .5);   // praskliny jen tak vysoké jako blok
           const st = Math.min(STUPNU - 1, Math.floor(tezba.postup * STUPNU));
           if (prasklina.material.map !== texPraskliny[st]) { prasklina.material.map = texPraskliny[st]; prasklina.material.needsUpdate = true; }
         }
@@ -5390,7 +5399,7 @@ export default {
 
         obrys.visible = !!h;
         h0 = h;
-        if (h) { const vys = BL[h.id]?.kytka ? 1 : BL[h.id]?.vyska ?? 1; obrys.scale.y = vys; obrys.position.set(h.x + .5, h.y + vys / 2, h.z + .5); }   // rámeček jen tak vysoký jako blok
+        if (h) { const vys = vyskaZasahu(h.id); obrys.scale.y = vys; obrys.position.set(h.x + .5, h.y + vys / 2, h.z + .5); }   // rámeček jen tak vysoký jako blok
         if (h && rezim === 'stul') posledniMireni = h;
       },
 
