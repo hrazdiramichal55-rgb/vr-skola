@@ -51,7 +51,7 @@ import { ukazUkoly } from './kostkov-ukoly.js';
 const NX = VELIKOST_SVETA, NZ = VELIKOST_SVETA, NY = 32, CH = 16, NCX = NX / CH, NCZ = NZ / CH, MORE = 9;
 const KLIC = 'vr-skola-kostkov-v1';
 const VERZE_PREZITI = 2;
-const VERZE_HRY = '1.7 · 28. 11. 2026';   // zvyšovat při každém nahrání na web (je vidět v Nastavení a u stolu)   // 2 = Přežití od doby ledové; starší uložené hry začnou Přežití znovu (stavby zůstanou)
+const VERZE_HRY = '1.8 · 28. 11. 2026';   // zvyšovat při každém nahrání na web (je vidět v Nastavení a u stolu)   // 2 = Přežití od doby ledové; starší uložené hry začnou Přežití znovu (stavby zůstanou)
 const PLOCHA = NX * NZ / 4096;                             // kolikrát je svět větší než původní 64 × 64
 const STUL = { y: 0.78, z: -0.9, meritko: 1.2 / NX };   // stůl se světem širokým 1,2 m
 const OTOCENI = Math.PI / 6;                               // gravitaci, skok a rychlost nastavují děti v Dílně (Pravidla)
@@ -2977,6 +2977,8 @@ export default {
     const hudKlikni = prekryv.querySelector('[data-klikni]'), hudKour = prekryv.querySelector('[data-kour]'), hudBlesk = prekryv.querySelector('[data-blesk]');
     function aktualizujPrekryv() {
       const pc2 = uvnitrPC();
+      const vrTl = document.getElementById('VRButton');            // tlačítko „VR NOT SUPPORTED / ENTER VR“ zakrývá lištu → při hře na PC schovat
+      if (vrTl) vrTl.style.visibility = pc2 ? 'hidden' : '';
       hudKlikni.style.display = pc2 && !zamceno && nicNeniOtevreno() && !sit?.oknoOtevrene?.() ? 'block' : 'none';
       hudKour.style.opacity = pc2 ? Math.min(0.85, kour / 12).toFixed(2) : '0';
     }
@@ -5429,6 +5431,7 @@ export default {
         if (document.pointerLockElement === el) document.exitPointerLock();
         if (app.orbit) app.orbit.enabled = true;
         hud.remove(); prekryv.remove();
+        { const vrTl = document.getElementById('VRButton'); if (vrTl) vrTl.style.visibility = ''; }
         rozhrani.zrus();
         sit?.zrus();
         scene.fog = null;
