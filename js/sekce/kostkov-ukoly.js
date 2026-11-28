@@ -44,6 +44,20 @@ export function ukazUkoly(api) {
     okno.append(el('h2', '📋 Úkoly kmene'), el('p', api.online() && api.mujTym()
       ? 'Rozdělte si úkoly v týmu: klikni na „Vezmu si to“ a ostatní uvidí, že na tom pracuješ. Splněné úkoly mají zelený háček a zvyšují úroveň týmu.'
       : 'Úkoly tě provedou celou cestou od doby ledové k autu. Splněné mají zelený háček. Ve společném světě si je rozdělíte v týmu.'));
+    const vyzvy = api.vyzvy?.() || [], bon = api.bonusy?.() || [];
+    if (vyzvy.length) {
+      okno.append(el('h2', '🏅 Výzvy s odměnou'));
+      for (const v of vyzvy) {
+        const r = el('div', null, 'kuk-ukol');
+        r.append(el('span', '🏅'));
+        const t = el('div'); t.append(el('b', v.n + ': ' + v.popis), el('small', 'Odměna: ' + v.odmena));
+        const pruh = el('span', null, 'kuk-pruh'); const i = el('i'); i.style.width = (100 * v.postup / v.cil) + '%'; i.style.background = '#ffd36b'; pruh.append(i);
+        t.append(pruh); r.append(t, el('span', Math.floor(v.postup) + '/' + v.cil));
+        okno.append(r);
+      }
+      if (bon.length) okno.append(el('p', 'Aktivní bonus: ' + bon.join(', ')));
+      okno.append(el('h2', '📋 Úkoly podle věků'));
+    }
     const veky = api.veky();
     veky.forEach((v, i) => {
       const hot = v.ukoly.filter((u) => u.hotovo).length;

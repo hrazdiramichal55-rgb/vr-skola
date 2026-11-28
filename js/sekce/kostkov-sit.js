@@ -43,6 +43,7 @@ function bodyTymu(tymy) {
     body[id] = 0;
     for (const [k, v] of Object.entries(t.objevy || {})) {
       if (k.startsWith('ukol_')) body[id] += 2;
+      if (k.startsWith('vyzva_')) body[id] += 1;               // splněná výzva s odměnou
       if (k.startsWith('soutez_')) (souboje[k] = souboje[k] || []).push([id, v?.kdy || 0]);
     }
   }
