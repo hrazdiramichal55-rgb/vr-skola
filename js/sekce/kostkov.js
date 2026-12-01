@@ -51,7 +51,7 @@ import { ukazUkoly } from './kostkov-ukoly.js';
 const NX = VELIKOST_SVETA, NZ = VELIKOST_SVETA, NY = 40, CH = 16, NCX = NX / CH, NCZ = NZ / CH, MORE = 9;
 const KLIC = 'vr-skola-kostkov-v1';
 const VERZE_PREZITI = 2;
-const VERZE_HRY = '3.1 · 1. 12. 2026';   // zvyšovat při každém nahrání na web (je vidět v Nastavení a u stolu)   // 2 = Přežití od doby ledové; starší uložené hry začnou Přežití znovu (stavby zůstanou)
+const VERZE_HRY = '3.2 · 1. 12. 2026';   // zvyšovat při každém nahrání na web (je vidět v Nastavení a u stolu)   // 2 = Přežití od doby ledové; starší uložené hry začnou Přežití znovu (stavby zůstanou)
 const PLOCHA = NX * NZ / 4096;                             // kolikrát je svět větší než původní 64 × 64
 const STUL = { y: 0.78, z: -0.9, meritko: 1.2 / NX };   // stůl se světem širokým 1,2 m
 const OTOCENI = Math.PI / 6;                               // gravitaci, skok a rychlost nastavují děti v Dílně (Pravidla)
@@ -661,6 +661,9 @@ export default {
       teplo: +teplo.toFixed(2), truhly: [...truhly], ohne: [...ohne] });
     let ulozCas = 0;
     let sit = null;                                  // hra spolu (kostkov-sit.js)
+    const OTACENI_VR = { plynule: 'Plynule páčkou', skoky: 'Páčkou po skocích', hlavou: 'Jen hlavou' };
+    let otaceniVR = 'plynule';
+    try { const o2 = localStorage.getItem('kostkov-otaceni-vr'); if (OTACENI_VR[o2]) otaceniVR = o2; } catch (e) {}
     // ve společném světě se stavby ukládají do databáze hned; batoh, srdíčka a jídlo hráče
     // posílám ke světu nejvýš jednou za 3 s (svety/{kod}/batohy/{uid})
     const stavHrace = () => JSON.stringify({ batoh, lista, vBatohu, slot: vybranySlot, zivoty, jidlo: +jidlo.toFixed(2), statek, objevy: [...objevy], teplo: +teplo.toFixed(2), verzePreziti: VERZE_PREZITI, nasobe, umim,
@@ -2431,6 +2434,8 @@ export default {
       tlOvladani.userData.kresli();
       tlZvuk.userData.text = !zvuky.jeZapnuto() ? 'Ticho' : zvuky.jeHudba() ? 'Zvuk i hudba' : 'Jen zvuky';
       tlZvuk.userData.kresli();
+      tlOtaceni.userData.text = { plynule: 'Otáčení: plynule', skoky: 'Otáčení: skoky', hlavou: 'Otáčení: hlavou' }[otaceniVR];
+      tlOtaceni.userData.kresli();
       popisRezimu();
       kresliHlavicku();
     }
@@ -2502,8 +2507,10 @@ export default {
       ukazZpravu(hra === 'preziti' ? 'Nový svět: doba ledová, nemáš nic. Hodně štěstí!' : 'Nový svět je připravený.', true);
     }
     tlNovy.position.set(0.185, -0.235, 0);
-    paleta.add(tlVyroba, tlZvuk, tlRezim, tlOvladani, tlHra, tlNovy);   // Dílna už na panelu není
-    const tlacitkaPalety = [...mrizka, tlVyroba, tlZvuk, tlRezim, tlOvladani, tlHra, tlNovy];
+    const tlOtaceni = vytvorTlacitko('', '', 0.17, 0.06, () => { prepniOtaceniVR(); prekresli(); }, { pismo: 50, naStred: true });   // místo Dílny: otáčení ve VR
+    tlOtaceni.position.set(0, -0.06, 0);
+    paleta.add(tlVyroba, tlZvuk, tlOtaceni, tlRezim, tlOvladani, tlHra, tlNovy);
+    const tlacitkaPalety = [...mrizka, tlVyroba, tlZvuk, tlOtaceni, tlRezim, tlOvladani, tlHra, tlNovy];
     koren.add(paleta);
 
     // ---------- těžba držením spouště ----------
@@ -3479,6 +3486,7 @@ export default {
         tvoreni: hra === 'tvoreni', zvuk: zvuky.jeZapnuto(), zablesk, muzeLetat: muzeLetat(),
         verze: VERZE_HRY,
         grafikaText: kvalita().n,
+        otaceniText: OTACENI_VR[otaceniVR],
         taboryText: pocetTaboru + (sit?.jeOnline?.() && !sit?.jsemSpravce?.() ? ' (volí učitel)' : ''),
         zvukText: !zvuky.jeZapnuto() ? 'Ticho' : zvuky.jeHudba() ? 'Zvuk i hudba' : 'Jen zvuky',
         remeslo: hra === 'preziti' && znamObjev('remesla') ? (remeslo() ? REMESLA[remeslo()][0] + ' – ' + REMESLA[remeslo()][1] : 'zatím žádné') : '',
@@ -3511,6 +3519,7 @@ export default {
           if (sit?.jeOnline?.()) { if (!sit.jsemSpravce?.()) { ukazZpravu('Počet táborů volí učitel.', false); return; } sit.nastavTabory?.(pocetTaboru >= 8 ? 2 : pocetTaboru + 1); return; }
           nastavPocetTaboru(pocetTaboru >= 8 ? 2 : pocetTaboru + 1, true);
         },
+        otaceniVR: () => prepniOtaceniVR(),
         grafika: () => nastavGrafiku(grafika === 'nizka' ? 'stredni' : grafika === 'stredni' ? 'vysoka' : 'nizka', true),
         novySvet: () => novySvet(),
         mapa: () => prepniMapu(2),
@@ -3893,6 +3902,12 @@ export default {
       otoceni += o;
     }
 
+    // otáčení ve VR: hlavou vždycky; pravou páčkou plynule (výchozí), po skocích 30°, nebo vypnuto
+    function prepniOtaceniVR() {
+      otaceniVR = otaceniVR === 'plynule' ? 'skoky' : otaceniVR === 'skoky' ? 'hlavou' : 'plynule';
+      try { localStorage.setItem('kostkov-otaceni-vr', otaceniVR); } catch (e) {}
+      ukazZpravu('Otáčení ve VR: ' + OTACENI_VR[otaceniVR] + '.', true);
+    }
     function ovladaniVR(dt) {
       let jdu = 0;
       let packa = false;
@@ -3916,7 +3931,11 @@ export default {
           } else if (rezim === 'uvnitr') pohyb.set(0, 0, 0);
         } else if (ruka === 'right') {
           if (nove('A', tlAX)) posunVyber(1);
-          const doStran = Math.abs(osaX) > 0.7 ? Math.sign(osaX) : 0;
+          if (otaceniVR === 'plynule' && Math.abs(osaX) > 0.2) {              // plynulé otáčení: rychlost podle vychýlení páčky
+            const o = -Math.sign(osaX) * (Math.abs(osaX) - 0.2) / 0.8 * 2.2 * dt;
+            if (rezim === 'uvnitr') otoc(o); else { otoceniStolu += o; svet.rotation.y = otoceniStolu; }
+          }
+          const doStran = otaceniVR === 'skoky' && Math.abs(osaX) > 0.6 ? Math.sign(osaX) : 0;
           if (nove('otoc' + doStran, doStran !== 0) && doStran) {
             if (rezim === 'uvnitr') otoc(-doStran * OTOCENI);
             else { otoceniStolu -= doStran * OTOCENI; svet.rotation.y = otoceniStolu; }
