@@ -308,7 +308,7 @@ export function vytvorSit(api) {
       snZmeny.forEach((s) => { zmeny.set(s.key.replace(/_/g, ','), s.val()); });
       let dilna = null; try { dilna = snDilna.exists() ? JSON.parse(snDilna.val()) : null; } catch (e) {}
       svet = { kod, info, zakladatel: info.zakladatel === uzivatel.uid, spravce, stav };
-      api.vstupDoSveta({ seed: info.seed, zmeny, dilna, zakladatel: svet.zakladatel, nazev: info.nazev, hrac: typeof snBatoh.val() === 'string' ? snBatoh.val() : null });
+      api.vstupDoSveta({ seed: info.seed, zmeny, dilna, zakladatel: svet.zakladatel, nazev: info.nazev, tabory: stav.tabory, hrac: typeof snBatoh.val() === 'string' ? snBatoh.val() : null });
       api.zamekStaveni?.(!!stav.zamceno && !spravce);
       const odpadl = (zprava) => () => { if (svet?.kod === kod) vyhozen(zprava); };
 
@@ -340,6 +340,7 @@ export function vytvorSit(api) {
         svet.stav = st;
         api.zamekStaveni?.(!!st.zamceno && !svet.spravce);
         hlas?.nastavStav(st);
+        if (st.tabory) api.nastavTabory?.(st.tabory);
         if (hlas && !hlas.povoleno() && mluvimTed) mluv(false);
         if (st.svolat && !prvni.svolat && !svet.spravce) api.teleport?.(st.svolat.x, st.svolat.y, st.svolat.z);
         if (st.cas && !prvni.cas) api.nastavCas?.(st.cas.noc);
@@ -469,7 +470,8 @@ export function vytvorSit(api) {
       await fb.set(fb.ref(fb.db, `svety/${svet.kod}/tymy/${t}/clenove/${uzivatel.uid}`), jmeno);
       for (const jiny of Object.keys(tymy)) if (jiny !== t && tymy[jiny].clenove?.[uzivatel.uid]) await fb.remove(fb.ref(fb.db, `svety/${svet.kod}/tymy/${jiny}/clenove/${uzivatel.uid}`));
       for (const id of api.mojeObjevy?.() || []) await fb.set(fb.ref(fb.db, `svety/${svet.kod}/tymy/${t}/objevy/${id}`), { kdo: jmeno, kdy: fb.serverTimestamp() }).catch(() => {});
-      api.zprava?.('Jsi v týmu ' + tymy[t].n + '!');
+      api.zprava?.('Jsi v týmu ' + tymy[t].n + '! Přesouvám tě do vašeho tábora.');
+      setTimeout(() => api.doTabora?.(), 1200);
     } catch (e) { chyba = 'Do týmu se nepodařilo přidat (' + (e.code || e.message) + ').'; }
     vykresli();
   }
@@ -676,6 +678,8 @@ export function vytvorSit(api) {
     zapisObjev, posliOhen, posliTruhlu, darujVec, smimZpracovatRano, zapisRano,
     mujTym: () => (mujTym ? tymy[mujTym] : null),
     mujTymId: () => mujTym,
+    indexTymu: () => (mujTym ? Object.keys(tymy).sort().indexOf(mujTym) : -1),
+    nastavTabory: (n) => { if (svet?.spravce) fb.set(fb.ref(fb.db, `svety/${svet.kod}/stav/tabory`), n).catch(() => {}); },
     clenuTymu: () => (mujTym ? Object.keys(tymy[mujTym].clenove || {}).length : 1),
     bezPozaru: () => !!svet?.stav?.bezPozaru,
     pocasiUcitele: () => (['jasno', 'snezi', 'vanice'].includes(svet?.stav?.pocasi) ? svet.stav.pocasi : null),

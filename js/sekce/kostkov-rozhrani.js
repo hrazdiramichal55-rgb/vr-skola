@@ -158,6 +158,8 @@ export function vytvorRozhrani(api) {
       pridat('▶ Pokračovat ve hře', () => zavri(), 'hl');
       pridat('🔊 ' + s.zvukText + ' (klikni pro změnu)', () => { api.akce.zvuk(); posledni = ''; vykresliOkno(); });
       pridat(s.tvoreni ? '🧱 Hra: Tvoření (přepnout na Přežití)' : '🔥 Hra: Přežití (přepnout na Tvoření)', () => { api.akce.prepniHru(); vykresliOkno(); });
+      pridat('🏕 Tábory kmenů: ' + (s.taboryText || '?') + ' (klikni pro změnu)', () => { api.akce.tabory?.(); posledni = ''; setTimeout(() => vykresliOkno(), 300); });
+      pridat('🖥 Grafika: ' + (s.grafikaText || '?') + ' (klikni pro změnu)', () => { api.akce.grafika?.(); posledni = ''; setTimeout(() => vykresliOkno(), 0); });
       pridat('🗺 Mapa světa (K)', () => { zavri(); api.akce.mapa(); });
       if (!s.tvoreni) pridat('📋 Úkoly kmene (U) – rozdělte si je v týmu', () => { zavri(); api.akce.ukoly(); });
       if (!s.tvoreni) pridat('📖 Kniha vědomostí (B)', () => { zavri(); api.akce.kniha(); });
