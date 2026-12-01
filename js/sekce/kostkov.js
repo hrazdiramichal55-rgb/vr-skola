@@ -51,7 +51,7 @@ import { ukazUkoly } from './kostkov-ukoly.js';
 const NX = VELIKOST_SVETA, NZ = VELIKOST_SVETA, NY = 40, CH = 16, NCX = NX / CH, NCZ = NZ / CH, MORE = 9;
 const KLIC = 'vr-skola-kostkov-v1';
 const VERZE_PREZITI = 2;
-const VERZE_HRY = '3.0 · 1. 12. 2026';   // zvyšovat při každém nahrání na web (je vidět v Nastavení a u stolu)   // 2 = Přežití od doby ledové; starší uložené hry začnou Přežití znovu (stavby zůstanou)
+const VERZE_HRY = '3.1 · 1. 12. 2026';   // zvyšovat při každém nahrání na web (je vidět v Nastavení a u stolu)   // 2 = Přežití od doby ledové; starší uložené hry začnou Přežití znovu (stavby zůstanou)
 const PLOCHA = NX * NZ / 4096;                             // kolikrát je svět větší než původní 64 × 64
 const STUL = { y: 0.78, z: -0.9, meritko: 1.2 / NX };   // stůl se světem širokým 1,2 m
 const OTOCENI = Math.PI / 6;                               // gravitaci, skok a rychlost nastavují děti v Dílně (Pravidla)
@@ -631,7 +631,7 @@ export default {
       const s = JSON.parse(localStorage.getItem(KLIC) || 'null');
       if (s && s.seed) {
         seed = s.seed; zmeny = new Map(s.zmeny || []);
-        if (s.hra) hra = s.hra;
+        if (s.hra) hra = s.hra === 'tvoreni' ? 'preziti' : s.hra;   // po načtení vždy Přežití (Tvoření zapne jen přihlášený učitel)
         if (s.batoh) batoh = s.batoh;
         if (Array.isArray(s.lista)) lista = Array.from({ length: RUKA }, (_, i) => s.lista[i] ?? null);
         if (Array.isArray(s.vBatohu)) vBatohu = s.vBatohu.map((x) => (x == null ? null : x)).slice(0, 18);
@@ -2472,6 +2472,8 @@ export default {
     }, { pismo: 60, naStred: true });
     tlOvladani.position.set(-0.185, -0.235, 0);
     const tlHra = vytvorTlacitko('', '', 0.17, 0.06, () => {
+      // Tvoření (všechno zdarma) smí zapnout jen přihlášený učitel; žáci hrají Přežití
+      if (hra === 'preziti' && !sit?.jeUcitel?.()) { ukazZpravu('Tvoření (všechno zdarma) může zapnout jen učitel. Přihlas se učitelským účtem v Hrát spolu.', false); zvuky.chyba?.(); return; }
       hra = hra === 'preziti' ? 'tvoreni' : 'preziti';
       pohled = 'batoh'; stranka = 0;
       naplnListu();

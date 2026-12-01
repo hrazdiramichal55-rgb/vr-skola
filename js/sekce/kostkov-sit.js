@@ -675,6 +675,7 @@ export function vytvorSit(api) {
     jeOnline: () => !!svet,
     jsemZakladatel: () => !!svet?.zakladatel,
     jsemSpravce: () => !!svet?.spravce,
+    jeUcitel: () => !!(role.ucitel || role.superadmin),
     zapisObjev, posliOhen, posliTruhlu, darujVec, smimZpracovatRano, zapisRano,
     mujTym: () => (mujTym ? tymy[mujTym] : null),
     mujTymId: () => mujTym,
