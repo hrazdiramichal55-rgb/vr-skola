@@ -189,7 +189,7 @@ body:not(.land) .edit{flex-direction:column}
 
 <div class="app">
   <header class="top">
-    <h1>Robot nese dárek pod stromeček <small id="lvlLabel">Úroveň 1 z 5</small></h1>
+    <h1>Robot nese dárek pod stromeček <small id="lvlLabel">Úroveň 1 z 10</small></h1>
     <div class="progress">
       <div class="progress" id="baubles" aria-label="Ozdoby na stromečku"></div>
       <a class="sound home" href="./" aria-label="Zpět na výběr her">🏠</a>
@@ -259,9 +259,15 @@ const LEVELS = [
   { s:[0,1], g:[4,1], o:[[2,1]] },
   { s:[0,0], g:[4,3], o:[[1,1],[2,1],[3,1],[2,3]] },
   { s:[0,3], g:[4,0], o:[[2,3],[2,1],[4,2]] },
+  { s:[4,3], g:[0,0], o:[[2,2],[1,0]] },
+  { s:[0,0], g:[4,0], o:[[2,0],[2,1],[2,2]] },
+  { s:[2,3], g:[2,0], o:[[2,1],[1,2]] },
+  { s:[0,3], g:[4,3], o:[[1,3],[1,2],[3,3],[3,2]] },
+  { s:[0,0], g:[4,3], o:[[1,0],[1,1],[1,2],[3,1],[3,2],[3,3]] },
 ];
+const PULKA = 5;   // po 5. dárku přiletí Ježíšek poprvé, po posledním podruhé
 const DIRS = { U:[0,-1,0], R:[1,0,90], D:[0,1,180], L:[-1,0,270] };
-const BAUBLE = ['#e2403a','#ffc94a','#4aa8ff','#c46bff','#3ccf8e'];
+const BAUBLE = ['#e2403a','#ffc94a','#4aa8ff','#c46bff','#3ccf8e','#ff8a2a','#ff5fa2','#1fae8a','#ffffff','#a35cff'];
 const TOYS = ['🧸','🚂','🪀','🎨','🚀','🦄','🐶','⚽','🪁','🎹'];
 const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 21.5 12.5H15.5V21.5H8.5V12.5H2.5Z"/></svg>';
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -326,7 +332,12 @@ const INTRO = [
   'Stromeček je teď jinde. Budeš potřebovat šipku nahoru i doprava.',
   'Pozor, v cestě stojí sněhulák! Musíš ho objet.',
   'Sněhuláků je tu víc. Najdi cestu kolem nich.',
-  'Poslední dárek! Až ho donesu, přiletí Ježíšek.'
+  'Pátý dárek! Až ho donesu, přiletí Ježíšek.',
+  'Teď pojedu doleva! Budeš potřebovat šipku doleva.',
+  'Sněhuláci postavili zeď. Objeď ji dole.',
+  'Stromeček je hned nahoře, ale sněhulák stojí v cestě. Musíš ho objet.',
+  'Sněhuláci stojí ve dvou řadách. Najdi mezi nimi cestu.',
+  'Poslední dárek! Je to bludiště. Až ho donesu, přiletí Ježíšek znovu.'
 ];
 let lastLine = '';
 function coach(text, kind='', speak=true){
@@ -455,8 +466,8 @@ async function reset(){
 }
 async function win(){
   cleared.add(lvl); renderProg(); sfx.win();
-  const left = LEVELS.length - cleared.size;
-  coach(left ? `Výborně! Dárek je pod stromečkem. Ještě ${left === 1 ? 'jeden' : left} a přiletí Ježíšek!` : 'Výborně! Všechny dárky jsou pod stromečkem!', 'ok');
+  const left = (lvl < PULKA ? PULKA : LEVELS.length) - 1 - lvl;
+  coach(left ? `Výborně! Dárek je pod stromečkem. Ještě ${left === 1 ? 'jeden' : left} a přiletí Ježíšek!` : 'Výborně! Dárek je pod stromečkem!', 'ok');
   const goal = document.querySelector('.cell.goal'); goal.classList.add('lit');
   goal.insertAdjacentHTML('beforeend', '<span class="under">🎁</span>');
   $('#robot .letter').hidden = true;
@@ -464,7 +475,7 @@ async function win(){
   const r = goal.getBoundingClientRect(); burst(r.left + r.width/2, r.top + r.height/2, 70);
   renderBaubles();
   await sleep(1300); $('#robot .anim').classList.remove('hop');
-  if (cleared.size === LEVELS.length || lvl === LEVELS.length - 1){ await sleep(300); return finale(); }
+  if (cleared.size === LEVELS.length || lvl === LEVELS.length - 1 || lvl === PULKA - 1){ await sleep(300); return finale(); }
   $('#winText').textContent = `Pod stromečkem je už ${cleared.size} z ${LEVELS.length} dárků.`;
   $('#win').hidden = false; $('#nextBtn').focus({preventScroll:true});
 }
@@ -474,7 +485,8 @@ let emitting = false;
 async function finale(){
   const f = $('#finale'), sl = $('#sleigh'), gift = $('#gift'), msg = $('#fmsg');
   f.classList.remove('opened'); f.hidden = false;
-  gift.hidden = true; gift.className = 'gift'; $('#againBtn').hidden = true; $('#toy').textContent = '';
+  gift.hidden = true; gift.className = 'gift'; $('#againBtn').hidden = true;
+  $('#againBtn').textContent = dalsi() < 0 ? 'Hrát znovu ↻' : 'Další dárky ▶'; $('#toy').textContent = '';
   sl.getAnimations().forEach(a => a.cancel()); sl.style.visibility = 'hidden';
   msg.textContent = 'Slyšíte? Zvoneček…'; say('Slyšíte? Zvoneček!');
   sfx.bell(8);
@@ -581,7 +593,9 @@ $('#backBtn').addEventListener('click', () => { if (busy || !prog.length) return
 $('#clearBtn').addEventListener('click', () => { if (busy || !prog.length) return; prog = []; bad = -1; sfx.del(); renderProg(); });
 $('#nextBtn').addEventListener('click', () => { audio(); buildLevel(Math.min(lvl+1, LEVELS.length-1)); });
 $('#gift').addEventListener('click', openGift);
-$('#againBtn').addEventListener('click', () => { cleared.clear(); $('#finale').hidden = true; buildLevel(0); });
+// po prvním příletu Ježíška se pokračuje dalšími dárky, po posledním se hraje znovu
+function dalsi(){ if (lvl >= LEVELS.length - 1 || cleared.size === LEVELS.length) return -1; for (let i = lvl + 1; i < LEVELS.length; i++) if (!cleared.has(i)) return i; return -1; }
+$('#againBtn').addEventListener('click', () => { const n = dalsi(); if (n < 0) cleared.clear(); $('#finale').hidden = true; buildLevel(n < 0 ? 0 : n); });
 $('#startBtn').addEventListener('click', () => {
   audio(); sfx.bell(3); $('#intro').hidden = true;
   setTimeout(() => coach(INTRO[lvl]), 600);

@@ -57,6 +57,11 @@ const LEVELS = [
   { s:[0,1], g:[3,1], o:[], p:'RRRR', uvod:'Teď jedu moc daleko. Jedna šipka je navíc. Smaž ji křížkem.' },
   { s:[0,0], g:[3,2], o:[], p:'RRRD', uvod:'Teď mi jedna šipka chybí. Přidej ji plusem a otoč, kam je potřeba.' },
   { s:[0,2], g:[4,2], o:[[2,2],[2,3]], p:'RURRUR', uvod:'Pozor na kameny! Pusť program a najdi, která šipka mě pošle špatně.' },
+  { s:[0,3], g:[3,0], o:[], p:'UUURRL', uvod:'Jedu nahoru a pak doprava, ale jedna šipka míří jinam. Najdi ji.' },
+  { s:[4,0], g:[0,0], o:[[2,0]], p:'DLLLU', uvod:'Kámen mi stojí v cestě, tak ho objíždím. Jenže mi chybí jedna šipka.' },
+  { s:[0,0], g:[4,3], o:[[1,1],[2,1],[3,1]], p:'DDDRRRRR', uvod:'Tady mám jednu šipku navíc. Která to je?' },
+  { s:[0,1], g:[4,1], o:[[2,1]], p:'RDRRDR', uvod:'Chci objet kámen, ale něco je špatně. Pusť program a dívej se.' },
+  { s:[0,3], g:[4,0], o:[[1,2],[3,1],[2,0]], p:'RRUURUU', uvod:'Poslední! Hodně kamenů a jedna špatná šipka. Najdi ji.' },
 ];
 let lvl = 0, L, prog = [], pos = [0,0], busy = false, bad = -1;
 const hotovo = new Set();

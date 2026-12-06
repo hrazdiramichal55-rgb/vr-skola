@@ -56,6 +56,16 @@ const RECEPTY = [
     kroky:[ { e:'🌸', n:'květ jabloně', vet:'Na jaře jabloň rozkvete.' }, { e:'🍏', n:'zelené jablíčko', vet:'Z květu vyroste malé zelené jablíčko.' }, { e:'🍎', n:'zralé jablko', vet:'Jablko dozraje a zčervená.' }, { e:'🥧', n:'jablečný koláč', vet:'A z jablek upeču koláč.' } ] },
   { vysledek:'🌷', uvod:'Robot je taky zahradník. Seřaď, jak roste kytička.',
     kroky:[ { e:'🌰', n:'semínko', vet:'Nejdřív zasadím semínko.' }, { e:'🌱', n:'klíček', vet:'Ze semínka vyraší klíček.' }, { e:'🌿', n:'rostlinka', vet:'Klíček vyroste v rostlinku.' }, { e:'🌷', n:'kytička', vet:'A nakonec rozkvete kytička.' } ] },
+  { vysledek:'🐔', uvod:'Odkud se bere slepička? Seřaď obrázky.',
+    kroky:[ { e:'🥚', n:'vajíčko', vet:'Slepička snese vajíčko.' }, { e:'🐣', n:'kuřátko, které se klube z vajíčka', vet:'Z vajíčka se vyklube kuřátko.' }, { e:'🐥', n:'kuřátko', vet:'Kuřátko roste.' }, { e:'🐔', n:'slepička', vet:'A vyroste z něj slepička.' } ] },
+  { vysledek:'🍯', uvod:'Odkud se bere med?',
+    kroky:[ { e:'🌼', n:'kytička', vet:'Na louce kvetou kytičky.' }, { e:'🐝', n:'včelka', vet:'Včelka z nich sbírá sladkou šťávu.' }, { e:'🍯', n:'med', vet:'A v úlu z ní udělá med.' } ] },
+  { vysledek:'🍟', uvod:'Odkud se berou hranolky?',
+    kroky:[ { e:'🌱', n:'rostlinka brambory', vet:'Na poli rostou brambory.' }, { e:'🥔', n:'brambora', vet:'Brambory se vykopou ze země.' }, { e:'🍟', n:'hranolky', vet:'A z brambor se usmaží hranolky.' } ] },
+  { vysledek:'🌙', uvod:'Seřaď, jak jde den. Co je ráno a co večer?',
+    kroky:[ { e:'🌅', n:'ráno, slunce vychází', vet:'Ráno vyjde sluníčko.' }, { e:'☀️', n:'poledne, slunce svítí nahoře', vet:'V poledne svítí nahoře.' }, { e:'🌇', n:'večer, slunce zapadá', vet:'Večer sluníčko zapadá.' }, { e:'🌙', n:'noc', vet:'A v noci svítí měsíc a jdeme spát.' } ] },
+  { vysledek:'🧓', uvod:'Poslední! Seřaď, jak roste člověk.',
+    kroky:[ { e:'👶', n:'miminko', vet:'Nejdřív jsme miminko.' }, { e:'🧒', n:'dítě', vet:'Pak jsme děti a chodíme do školky.' }, { e:'🧑', n:'dospělý', vet:'Potom vyrosteme a jsme dospělí.' }, { e:'🧓', n:'dědeček', vet:'A nakonec jsme babička nebo dědeček.' } ] },
 ];
 const cap = s => s[0].toUpperCase() + s.slice(1);
 
@@ -149,7 +159,7 @@ async function cook(){
   MS.dots(RECEPTY.length, lvl, hotovo, j => { if (!busy) start(j); });
   await coach('Hotovo! Správně, to se povedlo.', 'ok');
   await sleep(800);
-  if (hotovo.size >= RECEPTY.length) return MS.finale('🤖🍳', 'Robot už ví, odkud se bere jídlo. Jste skvělí pomocníci!', () => { hotovo.clear(); start(0); });
+  if (hotovo.size >= RECEPTY.length) return MS.finale('🤖🍳', 'Robot už ví, co je dřív a co potom. Jste skvělí pomocníci!', () => { hotovo.clear(); start(0); });
   let n = (lvl + 1) % RECEPTY.length; while (hotovo.has(n)) n = (n + 1) % RECEPTY.length;
   start(n);
 }

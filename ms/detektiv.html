@@ -45,8 +45,9 @@ const ATTR = {
           proc:(v, chci) => chci ? 'Tenhle brýle nemá.' : 'Tenhle má brýle, ale hledám robota bez brýlí.' },
 };
 const ROUNDS = [
-  { n:3, a:['barva'] }, { n:4, a:['barva'] }, { n:4, a:['antena'] }, { n:5, a:['hlava'] },
-  { n:5, a:['barva','antena'] }, { n:6, a:['barva','bryle'] }, { n:6, a:['hlava','antena'] }, { n:7, a:['barva','hlava','bryle'] },
+  { n:3, a:['barva'] }, { n:4, a:['barva'] }, { n:4, a:['antena'] }, { n:5, a:['hlava'] }, { n:5, a:['bryle'] },
+  { n:5, a:['barva','antena'] }, { n:6, a:['barva','bryle'] }, { n:6, a:['hlava','antena'] }, { n:7, a:['antena','bryle'] },
+  { n:7, a:['barva','hlava','bryle'] }, { n:8, a:['barva','hlava','antena'] }, { n:8, a:['hlava','antena','bryle'] },
 ];
 
 function robotSVG(r){

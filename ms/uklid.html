@@ -43,13 +43,23 @@ const { $, sleep, sfx, coach, say, burstEl, drag, hit, shuffle, pick } = MS;
 
 const BARVY = {
   red:{ c:'#e2403a', n:'červená', gen:'červené' }, blue:{ c:'#3d8bff', n:'modrá', gen:'modré' },
-  yel:{ c:'#ffc94a', n:'žlutá', gen:'žluté' },
+  yel:{ c:'#ffc94a', n:'žlutá', gen:'žluté' }, grn:{ c:'#3ccf6e', n:'zelená', gen:'zelené' },
 };
 const TVARY = { kruh:{ n:'kolečko', kam:'do krabice s kolečkem' }, ctverec:{ n:'čtverec', kam:'do krabice se čtvercem' }, troj:{ n:'trojúhelník', kam:'do krabice s trojúhelníkem' } };
 const VECI = {
   hracky:{ bg:'#f08a3c', ico:'🧸', kam:'Patří do krabice s hračkami.', veci:[['🧸','Medvídek je hračka'],['🚗','Autíčko je hračka'],['⚽','Míč je hračka'],['🪀','Jojo je hračka'],['🪁','Drak je hračka']] },
   obleceni:{ bg:'#9b6b43', ico:'👕', kam:'Patří do skříně.', veci:[['👕','Tričko je oblečení'],['🧦','Ponožky jsou oblečení'],['🧢','Čepice je oblečení'],['👟','Bota je oblečení'],['👗','Šaty jsou oblečení']] },
   jidlo:{ bg:'#7fb6d9', ico:'🍎', kam:'Patří do lednice.', veci:[['🍎','Jablko je jídlo'],['🍌','Banán je jídlo'],['🥕','Mrkev je jídlo'],['🧀','Sýr je jídlo'],['🥛','Mléko je jídlo']] },
+  ovoce:{ bg:'#e2603a', ico:'🍎', kam:'Patří do košíku s ovocem.', veci:[['🍎','Jablko je ovoce'],['🍐','Hruška je ovoce'],['🍌','Banán je ovoce'],['🍇','Hrozny jsou ovoce'],['🍓','Jahoda je ovoce'],['🍊','Pomeranč je ovoce']] },
+  zelenina:{ bg:'#3f9e4a', ico:'🥕', kam:'Patří do košíku se zeleninou.', veci:[['🥕','Mrkev je zelenina'],['🥦','Brokolice je zelenina'],['🥒','Okurka je zelenina'],['🌽','Kukuřice je zelenina'],['🧅','Cibule je zelenina'],['🥔','Brambora je zelenina']] },
+  leti:{ bg:'#5aa9e6', ico:'☁️', kam:'Patří do nebe, protože létá.', veci:[['✈️','Letadlo létá'],['🚁','Vrtulník létá'],['🎈','Balónek létá'],['🚀','Raketa létá'],['🪁','Drak létá']] },
+  jezdi:{ bg:'#7a7f8a', ico:'🛣️', kam:'Patří na silnici nebo koleje, protože jezdí.', veci:[['🚗','Auto jezdí'],['🚌','Autobus jezdí'],['🚲','Kolo jezdí'],['🚂','Vlak jezdí'],['🚜','Traktor jezdí']] },
+  pluje:{ bg:'#2f6fd6', ico:'🌊', kam:'Patří do vody, protože pluje.', veci:[['⛵','Plachetnice pluje'],['🚢','Loď pluje'],['🛶','Kanoe pluje'],['🚤','Motorový člun pluje']] },
+  farma:{ bg:'#c98a3c', ico:'🏡', kam:'Patří na statek.', veci:[['🐄','Kravička žije na statku'],['🐖','Prasátko žije na statku'],['🐔','Slepička žije na statku'],['🐑','Ovečka žije na statku'],['🐴','Koník žije na statku']] },
+  les:{ bg:'#2f7d3a', ico:'🌲', kam:'Patří do lesa.', veci:[['🦊','Liška žije v lese'],['🐻','Medvěd žije v lese'],['🦔','Ježek žije v lese'],['🐿️','Veverka žije v lese'],['🦌','Jelen žije v lese']] },
+  more:{ bg:'#1f8fbf', ico:'🌊', kam:'Patří do moře.', veci:[['🐟','Rybička žije ve vodě'],['🐙','Chobotnice žije v moři'],['🦀','Krab žije v moři'],['🐬','Delfín žije v moři'],['🐳','Velryba žije v moři']] },
+  zima:{ bg:'#8fc3f0', ico:'⛄', kam:'Patří k zimě.', veci:[['🧤','Rukavice nosíme v zimě'],['🧣','Šálu nosíme v zimě'],['⛄','Sněhulák je v zimě'],['🛷','Na sáňkách jezdíme v zimě'],['🎿','Na lyžích jezdíme v zimě']] },
+  leto:{ bg:'#f2a93b', ico:'☀️', kam:'Patří k létu.', veci:[['🩳','Kraťasy nosíme v létě'],['🕶️','Sluneční brýle nosíme v létě'],['🍦','Zmrzlinu jíme v létě'],['🏖️','K moři jezdíme v létě'],['👙','Plavky nosíme v létě']] },
   plast:{ bg:'#f2c230', ico:'🧴', kam:'Patří do žluté popelnice.', veci:[['🧴','Lahvička od šamponu je plast'],['🥤','Kelímek je plast'],['🪥','Kartáček je plast']] },
   papir:{ bg:'#2f6fd6', ico:'📰', kam:'Patří do modré popelnice.', veci:[['📰','Noviny jsou papír'],['📦','Krabice je papír'],['✉️','Obálka je papír']] },
   sklo:{ bg:'#2f9e5b', ico:'🍾', kam:'Patří do zelené popelnice.', veci:[['🍾','Láhev je sklo'],['🫙','Sklenice je sklo']] },
@@ -58,8 +68,13 @@ const VECI = {
 const ROUNDS = [
   { typ:'barva', kose:['red','blue'], n:6, uvod:'Ahoj! Pomoz mi uklidit kostičky. Červené patří do červené krabice a modré do modré. Přetáhni je prstem.' },
   { typ:'barva', kose:['red','blue','yel'], n:8, uvod:'Teď jsou tu tři barvy. Každá kostička patří do krabice se stejnou barvou.' },
+  { typ:'barva', kose:['red','blue','yel','grn'], n:8, uvod:'Teď jsou tu čtyři barvy. Přibyla zelená.' },
+  { typ:'vec', kose:['ovoce','zelenina'], n:8, uvod:'Robot nakupoval. Ovoce dej do jednoho košíku a zeleninu do druhého.' },
   { typ:'tvar', kose:['kruh','ctverec','troj'], n:8, uvod:'Teď třídíme podle tvaru a na barvě nezáleží. Kolečka ke kolečku, čtverce ke čtverci a trojúhelníky k trojúhelníku.' },
   { typ:'vec', kose:['hracky','obleceni','jidlo'], n:9, uvod:'Uklidíme pokoj! Hračky do krabice, oblečení do skříně a jídlo do lednice.' },
+  { typ:'vec', kose:['leti','jezdi','pluje'], n:9, uvod:'Teď dopravní prostředky. Co létá, patří do nebe, co jezdí, na silnici, a co pluje, do vody.' },
+  { typ:'vec', kose:['farma','les','more'], n:9, uvod:'Zvířátka se ztratila! Pomoz jim domů. Některá bydlí na statku, některá v lese a některá v moři.' },
+  { typ:'vec', kose:['zima','leto'], n:8, uvod:'Co patří k zimě a co k létu? Roztřiď to.' },
   { typ:'vec', kose:['plast','papir','sklo','bio'], n:8, uvod:'Teď třídíme odpad. Plast do žluté popelnice, papír do modré, sklo do zelené a zbytky jídla do hnědé.' },
 ];
 

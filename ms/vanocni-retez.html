@@ -79,6 +79,7 @@ body.tall .treebox{height:auto; width:min(46vw,260px); max-width:none}
 /* řetěz */
 .play{display:flex; flex-direction:column; align-items:center; gap:clamp(16px,3.2vh,34px); min-width:0}
 .garland{position:relative; display:flex; gap:clamp(6px,1.4vw,14px); padding:18px 10px 6px; border-radius:20px; background:var(--card); max-width:100%; box-sizing:border-box}
+.garland.long{--o:clamp(40px,7.2vmin,80px)}
 .garland::before{content:""; position:absolute; left:10px; right:10px; top:14px; height:4px; border-radius:2px; background:var(--rope)}
 .slot{position:relative; width:var(--o); height:calc(var(--o)*1.25); display:flex; justify-content:center; padding-top:calc(var(--o)*.22); box-sizing:border-box}
 .slot::before{content:""; position:absolute; top:0; left:50%; width:2px; height:calc(var(--o)*.24); background:var(--rope)}
@@ -201,9 +202,13 @@ const ROUNDS = [
   { p:'AB',   n:6, m:3, k:'mix'  },
   { p:'AABB', n:7, m:6, k:'emo'  },
   { p:'ABC',  n:7, m:6, k:'mix'  },
+  { p:'ABB',  n:7, m:3, k:'emo'  },
+  { p:'AAB',  n:7, m:4, k:'ball' },
+  { p:'ABAC', n:8, m:7, k:'mix'  },
+  { p:'ABCD', n:8, m:7, k:'ball' },
 ];
 // místa na stromečku (procenta)
-const SPOTS = [[40,40],[62,44],[30,58],[52,55],[72,60],[22,78],[46,75],[68,78]];
+const SPOTS = [[40,40],[62,44],[30,58],[52,55],[72,60],[22,78],[46,75],[68,78],[51,27],[41,64],[62,67],[33,86]];
 
 let round = 0, seq = [], answer = '', tries = 0, busy = false, soundOn = true, lastLine = '', placed = [];
 
@@ -277,7 +282,7 @@ async function startRound(i, speak=true){
   const map = Object.fromEntries(letters.map((L,j) => [L, chosen[j]]));
   seq = Array.from({length:R.n}, (_,j) => map[R.p[j % R.p.length]]);
   answer = seq[R.m];
-  const g = $('#garland'); g.innerHTML = '';
+  const g = $('#garland'); g.innerHTML = ''; g.classList.toggle('long', R.n >= 8);
   seq.forEach((id,j) => {
     const s = document.createElement('div'); s.className = 'slot';
     if (j === R.m){ s.classList.add('q'); s.innerHTML = '<span class="qm">?</span>'; }

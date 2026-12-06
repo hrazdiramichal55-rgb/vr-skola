@@ -172,11 +172,13 @@ const SONGS = {
   rol:  { name:'Rolničky',      icon:'🔔', beat:.36, n:[['E',1],['E',1],['E',2],['E',1],['E',1],['E',2],['E',1],['G',1],['C',1.5],['D',.5],['E',3]] },
   tich: { name:'Tichá noc',     icon:'⭐', beat:.5,  n:[['G',1.5],['A',.5],['G',1],['E',3],['G',1.5],['A',.5],['G',1],['E',3]] },
   ves:  { name:'Veselé Vánoce', icon:'🎄', beat:.42, n:[['C',1],['F',1],['F',.5],['G',.5],['F',.5],['E',.5],['D',1],['D',2]] },
+  jed:  { name:'Ó jedličko',    icon:'🌲', beat:.45, n:[['C',1],['F',.75],['F',.25],['F',1.5],['G',.5],['A',.75],['A',.25],['A',2]] },
 };
 // s = koleda, m = které tóny chybí
 const ROUNDS = [
-  { s:'rol',  m:[7] }, { s:'tich', m:[3] }, { s:'ves', m:[3] },
-  { s:'rol',  m:[2,7] }, { s:'tich', m:[1,5] }, { s:'ves', m:[1,6] },
+  { s:'rol',  m:[7] }, { s:'tich', m:[3] }, { s:'ves', m:[3] }, { s:'jed', m:[4] },
+  { s:'rol',  m:[2,7] }, { s:'tich', m:[1,5] }, { s:'ves', m:[1,6] }, { s:'jed', m:[0,5] },
+  { s:'rol',  m:[8,9] }, { s:'tich', m:[0,7] },
 ];
 
 let round = 0, song, filled = {}, tries = 0, busy = false, soundOn = true, lastLine = '', free = false;
