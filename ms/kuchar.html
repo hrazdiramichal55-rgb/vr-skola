@@ -45,24 +45,25 @@
 (() => {
 const { $, sleep, sfx, coach, say, burstEl, drag, hit, shuffle } = MS;
 
-// recepty: obrázek kroku a co se dělá (robot to říká nahlas)
+// postupy: každý obrázek ukazuje stav, u kterého je jasné, co bylo dřív
+// n = co na obrázku je (robot to řekne po ťuknutí), vet = co robot říká při vaření
 const RECEPTY = [
-  { vysledek:'🥪', uvod:'Ahoj! Chci si udělat chleba se sýrem. Seřaď obrázky podle toho, co se dělá nejdřív. Když na obrázek ťukneš, řeknu ti, co na něm je.',
-    kroky:[ { e:'🍞', co:'vzít krajíc chleba' }, { e:'🧈', co:'namazat máslo' }, { e:'🧀', co:'položit na něj sýr' } ] },
-  { vysledek:'🍵', uvod:'Teď uvaříme čaj s citronem. Co se dělá nejdřív?',
-    kroky:[ { e:'💧', co:'napustit vodu do konvice' }, { e:'🔥', co:'vodu ohřát' }, { e:'🫖', co:'zalít čaj horkou vodou' }, { e:'🍋', co:'přidat citron' } ] },
-  { vysledek:'🍪', uvod:'Upečeme perníčky! Seřaď, jak se pečou.',
-    kroky:[ { e:'🥚', co:'dát do mísy mouku a vajíčko' }, { e:'🥄', co:'zamíchat těsto' }, { e:'⭐', co:'vykrojit perníčky' }, { e:'🔥', co:'upéct je v troubě' }, { e:'🍬', co:'ozdobit je' } ] },
-  { vysledek:'🌷', uvod:'Na jaře zasadíme kytičku. Co uděláme nejdřív?',
-    kroky:[ { e:'🪴', co:'nasypat hlínu do květináče' }, { e:'🌰', co:'zasadit semínko' }, { e:'💧', co:'zalít ho' }, { e:'☀️', co:'dát ho na sluníčko' }, { e:'🌱', co:'počkat, až vyroste' } ] },
+  { vysledek:'🧀', uvod:'Ahoj! Učím se, odkud se bere jídlo. Seřaď obrázky podle toho, co je dřív a co potom. Když na obrázek ťukneš, řeknu ti, co na něm je.',
+    kroky:[ { e:'🐄', n:'kravička', vet:'Kravička se napase na louce.' }, { e:'🥛', n:'mléko', vet:'Kravička dá mléko.' }, { e:'🧀', n:'sýr', vet:'A z mléka se udělá sýr.' } ] },
+  { vysledek:'🥪', uvod:'Teď chleba. Co je dřív a co potom?',
+    kroky:[ { e:'🌱', n:'klíček obilí', vet:'Na poli vyklíčí obilí.' }, { e:'🌾', n:'zralé obilí', vet:'Obilí vyroste a dozraje.' }, { e:'🍞', n:'chleba', vet:'Z obilí se umele mouka a upeče se chleba.' }, { e:'🥪', n:'sendvič', vet:'A z chleba udělám sendvič.' } ] },
+  { vysledek:'🥧', uvod:'Teď jablíčko. Seřaď, jak roste.',
+    kroky:[ { e:'🌸', n:'květ jabloně', vet:'Na jaře jabloň rozkvete.' }, { e:'🍏', n:'zelené jablíčko', vet:'Z květu vyroste malé zelené jablíčko.' }, { e:'🍎', n:'zralé jablko', vet:'Jablko dozraje a zčervená.' }, { e:'🥧', n:'jablečný koláč', vet:'A z jablek upeču koláč.' } ] },
+  { vysledek:'🌷', uvod:'Robot je taky zahradník. Seřaď, jak roste kytička.',
+    kroky:[ { e:'🌰', n:'semínko', vet:'Nejdřív zasadím semínko.' }, { e:'🌱', n:'klíček', vet:'Ze semínka vyraší klíček.' }, { e:'🌿', n:'rostlinka', vet:'Klíček vyroste v rostlinku.' }, { e:'🌷', n:'kytička', vet:'A nakonec rozkvete kytička.' } ] },
 ];
 const cap = s => s[0].toUpperCase() + s.slice(1);
 
 let lvl = 0, R, sloty = [], busy = false;
 const hotovo = new Set();
 const stage = MS.shell({
-  title:'Robot kuchař', sub:'Seřaď postup', hero:'🤖🍳',
-  intro:'Robot se učí vařit, ale pomíchaly se mu obrázky s postupem. Seřaď je, co se dělá nejdřív a co potom.',
+  title:'Robot kuchař', sub:'Co je dřív a co potom', hero:'🤖🍳',
+  intro:'Robot se učí, odkud se bere jídlo. Pomíchaly se mu obrázky. Seřaď je, co je dřív a co potom.',
   onStart: () => start(0),
 });
 stage.innerHTML = `
@@ -88,13 +89,13 @@ function start(i, speak = true){
 }
 function makeCard(idx){
   const b = document.createElement('button'); b.className = 'card'; b.dataset.idx = idx;
-  b.textContent = R.kroky[idx].e; b.setAttribute('aria-label', R.kroky[idx].co);
+  b.textContent = R.kroky[idx].e; b.setAttribute('aria-label', R.kroky[idx].n);
   drag(b, {
     can: () => !busy,
     onTap: () => {
       const j = sloty.indexOf(+b.dataset.idx);
       if (j >= 0){ sloty[j] = null; sfx.tap(); refresh(); return; }       // z řádku zpátky
-      say(cap(R.kroky[idx].co) + '.');
+      say(cap(R.kroky[idx].n) + '.');
       const free = sloty.indexOf(null); if (free >= 0) place(idx, free);
     },
     onDrop: (x, y) => {
@@ -113,7 +114,7 @@ function place(idx, j){
 }
 function refresh(){
   const slots = [...document.querySelectorAll('.slot')], tray = $('#tray');
-  const cards = [...document.querySelectorAll('.card')];
+  const cards = [...document.querySelectorAll('#slots .card, #tray .card')];
   slots.forEach((s, j) => {
     const c = sloty[j] === null ? null : cards.find(c => +c.dataset.idx === sloty[j]);
     const inside = s.querySelector('.card');
@@ -135,20 +136,20 @@ async function cook(){
     if (sloty[j] !== j){
       card.classList.add('bad'); MS.sfx.bonk(); slots[j].classList.remove('now');
       busy = false; $('#cook').disabled = false;
-      coach(`Jejda! Chtěl jsem ${R.kroky[sloty[j]].co}, ale to ještě nejde. Nejdřív musím ${R.kroky[j].co}. Klepni na červený obrázek a dej ho jinam.`, 'err');
+      coach(`Jejda, to nejde. ${cap(R.kroky[j].n)} musí být dřív než ${R.kroky[sloty[j]].n}. Ťukni na červený obrázek a dej ho jinam.`, 'err');
       return;
     }
     card.classList.add('good'); sfx.step(j);
     plate.insertAdjacentHTML('beforeend', `<span>${R.kroky[j].e}</span>`);
-    await Promise.all([coach(`${j === 0 ? 'Nejdřív' : j === sloty.length-1 ? 'A nakonec' : 'Potom'} ${R.kroky[j].co}.`), sleep(900)]);
+    await Promise.all([coach(R.kroky[j].vet), sleep(900)]);
     slots[j].classList.remove('now');
   }
   plate.innerHTML = `<span class="res">${R.vysledek}</span>`;
   sfx.win(); burstEl(plate, 90); hotovo.add(lvl);
   MS.dots(RECEPTY.length, lvl, hotovo, j => { if (!busy) start(j); });
-  await coach('Hotovo! Mňam, to se povedlo.', 'ok');
+  await coach('Hotovo! Správně, to se povedlo.', 'ok');
   await sleep(800);
-  if (hotovo.size >= RECEPTY.length) return MS.finale('👨‍🍳', 'Robot uvařil všechno. Jste skvělí kuchaři!', () => { hotovo.clear(); start(0); });
+  if (hotovo.size >= RECEPTY.length) return MS.finale('🤖🍳', 'Robot už ví, odkud se bere jídlo. Jste skvělí pomocníci!', () => { hotovo.clear(); start(0); });
   let n = (lvl + 1) % RECEPTY.length; while (hotovo.has(n)) n = (n + 1) % RECEPTY.length;
   start(n);
 }

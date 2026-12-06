@@ -129,7 +129,7 @@ function tryDrop(b, bin){
     bin.classList.add('got'); setTimeout(() => bin.classList.remove('got'), 250);
     const c = bin.querySelector('.count'); c.textContent = +c.textContent + 1;
     b.remove();
-    if (!document.querySelector('.it')) roundDone();
+    if (!document.querySelector('#room .it')) roundDone();
     return true;
   }
   sfx.no(); bin.classList.add('no'); setTimeout(() => bin.classList.remove('no'), 500);
