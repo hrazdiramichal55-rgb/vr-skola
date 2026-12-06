@@ -44,10 +44,17 @@ header p{margin:6px 0 0; font-size:clamp(15px,2vw,20px); opacity:.75}
 .game h2{margin:0; font-size:clamp(22px,2.8vw,30px); line-height:1.1}
 .game p{margin:0; font-size:16px; line-height:1.35; opacity:.75; max-width:28ch}
 footer{text-align:center; font-size:14px; opacity:.6}
+.back{
+  align-self:flex-start; display:inline-flex; align-items:center; gap:8px; padding:10px 18px 10px 14px; border-radius:999px;
+  text-decoration:none; color:var(--snow); background:rgba(238,244,251,.12); font-size:18px; font-weight:800;
+}
+.back:active{background:rgba(238,244,251,.25)}
+.back:focus-visible{outline:4px solid var(--gold); outline-offset:3px}
 </style>
 </head>
 <body>
 <div class="wrap">
+  <a class="back" href="../">← Zpět do VR školy</a>
   <header>
     <h1>Hry pro MŠ</h1>
     <p>Robotický kroužek ZŠ a MŠ Ostrov u Macochy</p>
