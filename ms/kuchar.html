@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0c1a3b">
+<title>Robot kuchař</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap">
+<link rel="stylesheet" href="zaklad.css">
+<style>
+:root{--c:clamp(64px,12vmin,118px)}
+.kitchen{display:flex; align-items:flex-end; gap:clamp(16px,4vw,48px)}
+.chef{position:relative; font-size:calc(var(--c)*1.05); line-height:1}
+.chef .hat{position:absolute; right:-.38em; bottom:-.05em; font-size:.5em; transform:rotate(-20deg)}
+.plate{
+  min-width:calc(var(--c)*2.4); height:calc(var(--c)*1.1); padding:0 14px; box-sizing:border-box; border-radius:50% / 40%;
+  background:radial-gradient(ellipse at 50% 40%,#fff,#d7e3f3 70%); box-shadow:0 8px 18px rgba(0,0,0,.35);
+  display:flex; align-items:center; justify-content:center; gap:4px; font-size:calc(var(--c)*.5);
+}
+.plate .res{font-size:1.7em; animation:ms-pop .5s}
+.row{display:flex; align-items:center; gap:clamp(4px,1vw,10px); flex-wrap:wrap; justify-content:center}
+.slot{
+  position:relative; width:var(--c); height:var(--c); border-radius:22px; border:3px dashed rgba(238,244,251,.4);
+  box-sizing:border-box; display:grid; place-items:center;
+}
+.slot .num{position:absolute; top:-12px; left:-10px; width:30px; height:30px; border-radius:50%; background:var(--gold); color:var(--ink); font-weight:800; display:grid; place-items:center; font-size:17px; z-index:2}
+.slot.now{border-color:#fff; box-shadow:0 0 0 6px rgba(255,255,255,.25)}
+.arrow{font-size:calc(var(--c)*.32); opacity:.5}
+.card{
+  width:var(--c); height:var(--c); border-radius:22px; border:0; padding:0; cursor:pointer;
+  display:grid; place-items:center; font-size:calc(var(--c)*.58); line-height:1;
+  background:var(--snow); box-shadow:0 7px 0 #9fb2cf,0 12px 18px rgba(0,0,0,.35);
+}
+.slot .card{box-shadow:0 4px 0 #9fb2cf}
+.card.bad{background:#ffc9c3; box-shadow:0 4px 0 #d77f76; animation:ms-shake .5s}
+.card.good{background:#d9f7e4; box-shadow:0 4px 0 #7cc79a}
+.tray{min-height:calc(var(--c) + 20px); padding:10px; border-radius:24px; background:var(--card); box-sizing:border-box}
+</style>
+</head>
+<body>
+<script src="zaklad.js"></script>
+<script>
+(() => {
+const { $, sleep, sfx, coach, say, burstEl, drag, hit, shuffle } = MS;
+
+// recepty: obrázek kroku a co se dělá (robot to říká nahlas)
+const RECEPTY = [
+  { vysledek:'🥪', uvod:'Ahoj! Chci si udělat chleba se sýrem. Seřaď obrázky podle toho, co se dělá nejdřív. Když na obrázek ťukneš, řeknu ti, co na něm je.',
+    kroky:[ { e:'🍞', co:'vzít krajíc chleba' }, { e:'🧈', co:'namazat máslo' }, { e:'🧀', co:'položit na něj sýr' } ] },
+  { vysledek:'🍵', uvod:'Teď uvaříme čaj s citronem. Co se dělá nejdřív?',
+    kroky:[ { e:'💧', co:'napustit vodu do konvice' }, { e:'🔥', co:'vodu ohřát' }, { e:'🫖', co:'zalít čaj horkou vodou' }, { e:'🍋', co:'přidat citron' } ] },
+  { vysledek:'🍪', uvod:'Upečeme perníčky! Seřaď, jak se pečou.',
+    kroky:[ { e:'🥚', co:'dát do mísy mouku a vajíčko' }, { e:'🥄', co:'zamíchat těsto' }, { e:'⭐', co:'vykrojit perníčky' }, { e:'🔥', co:'upéct je v troubě' }, { e:'🍬', co:'ozdobit je' } ] },
+  { vysledek:'🌷', uvod:'Na jaře zasadíme kytičku. Co uděláme nejdřív?',
+    kroky:[ { e:'🪴', co:'nasypat hlínu do květináče' }, { e:'🌰', co:'zasadit semínko' }, { e:'💧', co:'zalít ho' }, { e:'☀️', co:'dát ho na sluníčko' }, { e:'🌱', co:'počkat, až vyroste' } ] },
+];
+const cap = s => s[0].toUpperCase() + s.slice(1);
+
+let lvl = 0, R, sloty = [], busy = false;
+const hotovo = new Set();
+const stage = MS.shell({
+  title:'Robot kuchař', sub:'Seřaď postup', hero:'🤖🍳',
+  intro:'Robot se učí vařit, ale pomíchaly se mu obrázky s postupem. Seřaď je, co se dělá nejdřív a co potom.',
+  onStart: () => start(0),
+});
+stage.innerHTML = `
+  <div class="kitchen"><div class="chef">🤖<span class="hat">🍳</span></div><div class="plate" id="plate"></div></div>
+  <div class="row" id="slots"></div>
+  <div class="row tray" id="tray"></div>
+  <button class="big" id="cook">Vař! ▶</button>`;
+$('#cook').addEventListener('click', cook);
+
+function start(i, speak = true){
+  lvl = i; R = RECEPTY[i]; busy = false; sloty = R.kroky.map(() => null);
+  $('#plate').innerHTML = '';
+  const sl = $('#slots'); sl.innerHTML = '';
+  R.kroky.forEach((_, j) => {
+    if (j) sl.insertAdjacentHTML('beforeend', '<span class="arrow" aria-hidden="true">➜</span>');
+    sl.insertAdjacentHTML('beforeend', `<div class="slot" data-j="${j}"><span class="num">${j+1}</span></div>`);
+  });
+  const tray = $('#tray'); tray.innerHTML = '';
+  shuffle(R.kroky.map((k, idx) => idx)).forEach(idx => tray.appendChild(makeCard(idx)));
+  MS.dots(RECEPTY.length, i, hotovo, j => { if (!busy) start(j); });
+  refresh();
+  coach(R.uvod, '', speak && MS.started());
+}
+function makeCard(idx){
+  const b = document.createElement('button'); b.className = 'card'; b.dataset.idx = idx;
+  b.textContent = R.kroky[idx].e; b.setAttribute('aria-label', R.kroky[idx].co);
+  drag(b, {
+    can: () => !busy,
+    onTap: () => {
+      const j = sloty.indexOf(+b.dataset.idx);
+      if (j >= 0){ sloty[j] = null; sfx.tap(); refresh(); return; }       // z řádku zpátky
+      say(cap(R.kroky[idx].co) + '.');
+      const free = sloty.indexOf(null); if (free >= 0) place(idx, free);
+    },
+    onDrop: (x, y) => {
+      const s = hit(x, y, [...document.querySelectorAll('.slot')]);
+      if (s){ place(idx, +s.dataset.j); return true; }
+      if (hit(x, y, [$('#tray')], 10)){ const j = sloty.indexOf(idx); if (j >= 0){ sloty[j] = null; refresh(); } return true; }
+      return false;
+    },
+  });
+  return b;
+}
+function place(idx, j){
+  const old = sloty.indexOf(idx); if (old >= 0) sloty[old] = null;
+  if (sloty[j] !== null && old >= 0) sloty[old] = sloty[j];             // prohodit
+  sloty[j] = idx; sfx.pop(); refresh();
+}
+function refresh(){
+  const slots = [...document.querySelectorAll('.slot')], tray = $('#tray');
+  const cards = [...document.querySelectorAll('.card')];
+  slots.forEach((s, j) => {
+    const c = sloty[j] === null ? null : cards.find(c => +c.dataset.idx === sloty[j]);
+    const inside = s.querySelector('.card');
+    if (inside && inside !== c) tray.appendChild(inside);
+    if (c && c.parentElement !== s) s.appendChild(c);
+  });
+  cards.forEach(c => { if (!sloty.includes(+c.dataset.idx) && c.parentElement !== tray) tray.appendChild(c); c.classList.remove('bad','good'); });
+  tray.style.visibility = tray.children.length ? '' : 'hidden';
+  const full = !sloty.includes(null);
+  $('#cook').disabled = !full; $('#cook').classList.toggle('hint', full && !busy);
+}
+async function cook(){
+  if (busy || sloty.includes(null)) return;
+  busy = true; $('#cook').disabled = true; $('#cook').classList.remove('hint');
+  const plate = $('#plate'); plate.innerHTML = '';
+  const slots = [...document.querySelectorAll('.slot')];
+  for (let j = 0; j < sloty.length; j++){
+    const card = slots[j].querySelector('.card'); slots[j].classList.add('now');
+    if (sloty[j] !== j){
+      card.classList.add('bad'); MS.sfx.bonk(); slots[j].classList.remove('now');
+      busy = false; $('#cook').disabled = false;
+      coach(`Jejda! Chtěl jsem ${R.kroky[sloty[j]].co}, ale to ještě nejde. Nejdřív musím ${R.kroky[j].co}. Klepni na červený obrázek a dej ho jinam.`, 'err');
+      return;
+    }
+    card.classList.add('good'); sfx.step(j);
+    plate.insertAdjacentHTML('beforeend', `<span>${R.kroky[j].e}</span>`);
+    await Promise.all([coach(`${j === 0 ? 'Nejdřív' : j === sloty.length-1 ? 'A nakonec' : 'Potom'} ${R.kroky[j].co}.`), sleep(900)]);
+    slots[j].classList.remove('now');
+  }
+  plate.innerHTML = `<span class="res">${R.vysledek}</span>`;
+  sfx.win(); burstEl(plate, 90); hotovo.add(lvl);
+  MS.dots(RECEPTY.length, lvl, hotovo, j => { if (!busy) start(j); });
+  await coach('Hotovo! Mňam, to se povedlo.', 'ok');
+  await sleep(800);
+  if (hotovo.size >= RECEPTY.length) return MS.finale('👨‍🍳', 'Robot uvařil všechno. Jste skvělí kuchaři!', () => { hotovo.clear(); start(0); });
+  let n = (lvl + 1) % RECEPTY.length; while (hotovo.has(n)) n = (n + 1) % RECEPTY.length;
+  start(n);
+}
+start(0, false);
+})();
+</script>
+</body>
+</html>

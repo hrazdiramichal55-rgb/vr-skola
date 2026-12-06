@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0c1a3b">
+<title>Uklízecí robot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap">
+<link rel="stylesheet" href="zaklad.css">
+<style>
+:root{--it:clamp(56px,10.5vmin,98px); --bin:clamp(92px,17vw,170px)}
+.room{
+  width:min(920px,100%); min-height:calc(var(--it)*2.6); box-sizing:border-box; padding:16px; border-radius:24px;
+  background:linear-gradient(#2a3f78,#24386b); box-shadow:inset 0 -24px 0 rgba(0,0,0,.15);
+  display:flex; flex-wrap:wrap; align-content:center; justify-content:center; gap:clamp(8px,2vw,22px);
+}
+.it{width:var(--it); height:var(--it); border:0; padding:0; background:none; cursor:grab; display:grid; place-items:center; font-size:calc(var(--it)*.78); line-height:1; transition:filter .15s}
+.it.sel{filter:drop-shadow(0 0 10px #fff) drop-shadow(0 0 4px #fff)}
+.shape{width:76%; height:76%; background:var(--c); box-shadow:inset 0 -6px 0 rgba(0,0,0,.18)}
+.shape.kruh{border-radius:50%}
+.shape.ctverec{border-radius:10px}
+.shape.troj{clip-path:polygon(50% 4%,98% 94%,2% 94%); box-shadow:none; background:linear-gradient(var(--c) 80%,color-mix(in srgb,var(--c) 80%,#000))}
+.bins{display:flex; gap:clamp(10px,2.4vw,26px); flex-wrap:wrap; justify-content:center}
+.bin{
+  position:relative; width:var(--bin); height:calc(var(--bin)*.82); border:0; border-radius:12px 12px 20px 20px; cursor:pointer; padding:0;
+  display:grid; place-items:center; background:var(--bg); box-shadow:0 8px 0 color-mix(in srgb,var(--bg) 60%,#000),0 14px 22px rgba(0,0,0,.35);
+}
+.bin::before{content:""; position:absolute; left:-6%; right:-6%; top:-12px; height:16px; border-radius:8px; background:color-mix(in srgb,var(--bg) 80%,#000)}
+.bin .ico{font-size:calc(var(--bin)*.36); line-height:1; display:grid; place-items:center; width:58%; height:58%; border-radius:14px; background:rgba(255,255,255,.85)}
+.bin .ico .shape{width:62%; height:62%; --c:#7b8db3}
+.bin.over,.bin.got{transform:scale(1.08)}
+.bin.no{animation:ms-shake .5s}
+.bin .count{position:absolute; bottom:6px; right:10px; font-weight:800; font-size:18px; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.5)}
+</style>
+</head>
+<body>
+<script src="zaklad.js"></script>
+<script>
+(() => {
+const { $, sleep, sfx, coach, say, burstEl, drag, hit, shuffle, pick } = MS;
+
+const BARVY = {
+  red:{ c:'#e2403a', n:'červená', gen:'červené' }, blue:{ c:'#3d8bff', n:'modrá', gen:'modré' },
+  yel:{ c:'#ffc94a', n:'žlutá', gen:'žluté' },
+};
+const TVARY = { kruh:{ n:'kolečko', kam:'do krabice s kolečkem' }, ctverec:{ n:'čtverec', kam:'do krabice se čtvercem' }, troj:{ n:'trojúhelník', kam:'do krabice s trojúhelníkem' } };
+const VECI = {
+  hracky:{ bg:'#f08a3c', ico:'🧸', kam:'Patří do krabice s hračkami.', veci:[['🧸','Medvídek je hračka'],['🚗','Autíčko je hračka'],['⚽','Míč je hračka'],['🪀','Jojo je hračka'],['🪁','Drak je hračka']] },
+  obleceni:{ bg:'#9b6b43', ico:'👕', kam:'Patří do skříně.', veci:[['👕','Tričko je oblečení'],['🧦','Ponožky jsou oblečení'],['🧢','Čepice je oblečení'],['👟','Bota je oblečení'],['👗','Šaty jsou oblečení']] },
+  jidlo:{ bg:'#7fb6d9', ico:'🍎', kam:'Patří do lednice.', veci:[['🍎','Jablko je jídlo'],['🍌','Banán je jídlo'],['🥕','Mrkev je jídlo'],['🧀','Sýr je jídlo'],['🥛','Mléko je jídlo']] },
+  plast:{ bg:'#f2c230', ico:'🧴', kam:'Patří do žluté popelnice.', veci:[['🧴','Lahvička od šamponu je plast'],['🥤','Kelímek je plast'],['🪥','Kartáček je plast']] },
+  papir:{ bg:'#2f6fd6', ico:'📰', kam:'Patří do modré popelnice.', veci:[['📰','Noviny jsou papír'],['📦','Krabice je papír'],['✉️','Obálka je papír']] },
+  sklo:{ bg:'#2f9e5b', ico:'🍾', kam:'Patří do zelené popelnice.', veci:[['🍾','Láhev je sklo'],['🫙','Sklenice je sklo']] },
+  bio:{ bg:'#8a5a32', ico:'🍌', kam:'Patří do hnědé popelnice.', veci:[['🍌','Slupka od banánu patří do bioodpadu'],['🍂','Listí patří do bioodpadu'],['🥚','Skořápka patří do bioodpadu']] },
+};
+const ROUNDS = [
+  { typ:'barva', kose:['red','blue'], n:6, uvod:'Ahoj! Pomoz mi uklidit kostičky. Červené patří do červené krabice a modré do modré. Přetáhni je prstem.' },
+  { typ:'barva', kose:['red','blue','yel'], n:8, uvod:'Teď jsou tu tři barvy. Každá kostička patří do krabice se stejnou barvou.' },
+  { typ:'tvar', kose:['kruh','ctverec','troj'], n:8, uvod:'Teď třídíme podle tvaru a na barvě nezáleží. Kolečka ke kolečku, čtverce ke čtverci a trojúhelníky k trojúhelníku.' },
+  { typ:'vec', kose:['hracky','obleceni','jidlo'], n:9, uvod:'Uklidíme pokoj! Hračky do krabice, oblečení do skříně a jídlo do lednice.' },
+  { typ:'vec', kose:['plast','papir','sklo','bio'], n:8, uvod:'Teď třídíme odpad. Plast do žluté popelnice, papír do modré, sklo do zelené a zbytky jídla do hnědé.' },
+];
+
+let lvl = 0, R, items = [], sel = null, busy = false;
+const hotovo = new Set();
+const stage = MS.shell({
+  title:'Uklízecí robot', sub:'Roztřiď věci', hero:'🤖🧹',
+  intro:'Robot uklízí a potřebuje pomoct. Přetáhni každou věc tam, kam patří.',
+  onStart: () => start(0),
+});
+stage.innerHTML = '<div class="room" id="room" aria-label="Pokoj"></div><div class="bins" id="bins"></div>';
+
+function shapeHtml(t, c){ return `<span class="shape ${t}" style="--c:${c}"></span>`; }
+function makeItems(){
+  const out = [];
+  if (R.typ === 'barva') for (let i=0;i<R.n;i++){ const k = R.kose[i % R.kose.length]; out.push({ kos:k, html:shapeHtml(pick(Object.keys(TVARY)), BARVY[k].c), n:`Tahle kostička je ${BARVY[k].n}` }); }
+  if (R.typ === 'tvar') for (let i=0;i<R.n;i++){ const k = R.kose[i % R.kose.length]; out.push({ kos:k, html:shapeHtml(k, pick(Object.values(BARVY)).c), n:`Tohle je ${TVARY[k].n}` }); }
+  if (R.typ === 'vec'){
+    const per = Math.ceil(R.n / R.kose.length);
+    R.kose.forEach(k => shuffle(VECI[k].veci).slice(0, per).forEach(([e, n]) => out.push({ kos:k, html:e, n })));
+  }
+  return shuffle(out).slice(0, Math.max(R.n, R.kose.length));
+}
+function binInfo(k){
+  if (R.typ === 'barva') return { bg:BARVY[k].c, ico:'', kam:`Patří do ${BARVY[k].gen} krabice.` };
+  if (R.typ === 'tvar') return { bg:'#5f78b0', ico:shapeHtml(k, '#7b8db3'), kam:`Patří ${TVARY[k].kam}.` };
+  return { bg:VECI[k].bg, ico:VECI[k].ico, kam:VECI[k].kam };
+}
+function start(i, speak = true){
+  lvl = i; R = ROUNDS[i]; sel = null; busy = false;
+  items = makeItems();
+  const room = $('#room'); room.innerHTML = '';
+  items.forEach((it, j) => {
+    const b = document.createElement('button'); b.className = 'it'; b.innerHTML = it.html; b.dataset.j = j;
+    b.setAttribute('aria-label', it.n);
+    b.style.transform = `rotate(${(Math.random()*24-12).toFixed(0)}deg) translateY(${(Math.random()*16-8).toFixed(0)}px)`;
+    drag(b, {
+      can: () => !busy,
+      onTap: () => { selectItem(b); },
+      onDrop: (x, y) => { const k = hit(x, y, [...document.querySelectorAll('.bin')], 16); return k ? tryDrop(b, k) : false; },
+    });
+    room.appendChild(b);
+  });
+  const bins = $('#bins'); bins.innerHTML = '';
+  R.kose.forEach(k => {
+    const inf = binInfo(k), b = document.createElement('button');
+    b.className = 'bin'; b.dataset.k = k; b.style.setProperty('--bg', inf.bg);
+    b.innerHTML = inf.ico ? `<span class="ico">${inf.ico}</span><span class="count">0</span>` : '<span class="count">0</span>';
+    b.setAttribute('aria-label', inf.kam);
+    b.onclick = () => { if (sel && !busy) tryDrop(sel, b); };
+    bins.appendChild(b);
+  });
+  MS.dots(ROUNDS.length, i, hotovo, j => { if (!busy) start(j); });
+  coach(R.uvod, '', speak && MS.started());
+}
+function selectItem(b){
+  if (busy) return;
+  document.querySelectorAll('.it.sel').forEach(x => x.classList.remove('sel'));
+  sel = b; b.classList.add('sel'); sfx.tap();
+  coach(items[+b.dataset.j].n + '. Kam patří? Ťukni na krabici.', '', true);
+}
+function tryDrop(b, bin){
+  const it = items[+b.dataset.j];
+  b.classList.remove('sel'); if (sel === b) sel = null;
+  if (it.kos === bin.dataset.k){
+    sfx.ok(); burstEl(bin, 26);
+    bin.classList.add('got'); setTimeout(() => bin.classList.remove('got'), 250);
+    const c = bin.querySelector('.count'); c.textContent = +c.textContent + 1;
+    b.remove();
+    if (!document.querySelector('.it')) roundDone();
+    return true;
+  }
+  sfx.no(); bin.classList.add('no'); setTimeout(() => bin.classList.remove('no'), 500);
+  const right = [...document.querySelectorAll('.bin')].find(x => x.dataset.k === it.kos);
+  coach(`Tady to nepatří. ${it.n}. ${binInfo(it.kos).kam}`, 'err');
+  right?.classList.add('hint'); setTimeout(() => right?.classList.remove('hint'), 2600);
+  return false;
+}
+async function roundDone(){
+  busy = true; hotovo.add(lvl); sfx.win();
+  MS.dots(ROUNDS.length, lvl, hotovo, j => { if (!busy) start(j); });
+  await coach('Hurá, uklizeno! Všechno je na svém místě.', 'ok');
+  await sleep(500);
+  if (hotovo.size >= ROUNDS.length) return MS.finale('🧹🤖', 'Všechno je uklizené. Děkuju, jste skvělí pomocníci!', () => { hotovo.clear(); start(0); });
+  let n = (lvl + 1) % ROUNDS.length; while (hotovo.has(n)) n = (n + 1) % ROUNDS.length;
+  start(n);
+}
+start(0, false);
+})();
+</script>
+</body>
+</html>

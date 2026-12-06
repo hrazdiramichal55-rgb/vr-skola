@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0c1a3b">
+<title>Robotí dílna</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap">
+<link rel="stylesheet" href="zaklad.css">
+<style>
+:root{--part:clamp(68px,min(11vw,12vh),112px)}
+.work{width:min(980px,100%); max-height:52vh; aspect-ratio:900/420; border-radius:22px; background:linear-gradient(#24407e,#1b3166); box-shadow:inset 0 0 0 2px rgba(255,255,255,.08)}
+.work svg{width:100%; height:100%; display:block}
+.ghost *{fill:none!important; stroke:rgba(238,244,251,.28)!important; stroke-width:2.5!important; stroke-dasharray:7 6}
+.ghost text{stroke:none!important; fill:rgba(238,244,251,.25)!important; opacity:.5}
+.ghost.next *{stroke:var(--gold)!important; stroke-width:3.5!important; animation:dash 1s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-26}}
+.placed{transform-box:fill-box; transform-origin:center; animation:snap .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes snap{from{transform:scale(1.25); opacity:.3}}
+.tray{display:flex; flex-wrap:wrap; gap:clamp(8px,1.6vw,16px); justify-content:center; min-height:var(--part); padding:10px; border-radius:20px; background:var(--card); max-width:100%; box-sizing:border-box}
+.part{width:var(--part); height:var(--part); border:0; border-radius:18px; padding:8px; cursor:grab; background:var(--snow); box-shadow:0 6px 0 #9fb2cf,0 10px 16px rgba(0,0,0,.3); box-sizing:border-box}
+.part svg{width:100%; height:100%; display:block}
+.part.no{animation:ms-shake .5s}
+.acts{display:flex; gap:16px; flex-wrap:wrap; justify-content:center}
+</style>
+</head>
+<body>
+<script src="zaklad.js"></script>
+<script>
+(() => {
+const { $, sleep, sfx, coach, say, burstEl, drag, shuffle } = MS;
+const DARK = '#1b2440';
+
+/* ---------- díly stavebnice (bokorys) ---------- */
+function holes(x, y, w, h){
+  let s = '', r = Math.min(w, h)*.2;
+  if (w >= h) for (let cx = x + h/2; cx <= x + w - h/2 + .1; cx += 28) s += `<circle cx="${cx}" cy="${y + h/2}" r="${r}" fill="rgba(0,0,0,.28)"/>`;
+  else for (let cy = y + w/2; cy <= y + h - w/2 + .1; cy += 28) s += `<circle cx="${x + w/2}" cy="${cy}" r="${r}" fill="rgba(0,0,0,.28)"/>`;
+  return s;
+}
+const beam = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(w,h)/2}" fill="${c}" stroke="${DARK}" stroke-width="2"/>${holes(x, y, w, h)}`;
+const wheel = (id, cx, cy, r) => `<g id="${id}"><circle cx="${cx}" cy="${cy}" r="${r}" fill="#2b2f3a" stroke="${DARK}" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="${r*.58}" fill="#c9d2e0"/>
+  ${[0,90,180,270].map(a => `<circle cx="${cx + Math.cos(a*Math.PI/180)*r*.33}" cy="${cy + Math.sin(a*Math.PI/180)*r*.33}" r="${r*.09}" fill="#7d8fb0"/>`).join('')}<circle cx="${cx}" cy="${cy}" r="${r*.14}" fill="#2b2f3a"/></g>`;
+function gear(id, cx, cy, r, teeth, c){
+  const n = teeth*4, pts = [];
+  for (let k=0;k<n;k++){ const a = k*2*Math.PI/n, rr = (k % 4 < 2) ? r : r - 7; pts.push(`${(cx + Math.cos(a)*rr).toFixed(1)},${(cy + Math.sin(a)*rr).toFixed(1)}`); }
+  return `<g id="${id}"><polygon points="${pts.join(' ')}" fill="${c}" stroke="${DARK}" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="${r*.25}" fill="#dfe7f2" stroke="${DARK}" stroke-width="2"/><circle cx="${cx + r*.55}" cy="${cy}" r="${r*.12}" fill="rgba(0,0,0,.3)"/></g>`;
+}
+const motor = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="#7f8ca3" stroke="${DARK}" stroke-width="2"/><circle cx="${x + w/2}" cy="${y + h/2}" r="${h*.3}" fill="#5d6a82"/><text x="${x + w/2}" y="${y + h/2 + h*.14}" text-anchor="middle" font-size="${h*.4}" font-weight="800" fill="#fff" font-family="Baloo 2, sans-serif">M</text>`;
+const battery = (x, y, w, h) => `<rect x="${x + w*.3}" y="${y - 10}" width="${w*.4}" height="12" rx="3" fill="#9fb2cf" stroke="${DARK}" stroke-width="2"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="#2fae74" stroke="${DARK}" stroke-width="2"/><text x="${x + w/2}" y="${y + h*.72}" text-anchor="middle" font-size="${h*.6}" font-weight="800" fill="#fff" font-family="Baloo 2, sans-serif">+</text>`;
+const cable = d => `<path d="${d}" stroke="#ff8a2a" stroke-width="7" fill="none" stroke-linecap="round"/>`;
+
+const MODELS = [
+  { nazev:'Auto', uvod:'Ahoj! Postavíme spolu auto. Vezmi díl a polož ho na blikající místo. Když na díl ťukneš, řeknu ti, co to je.',
+    proc:'Baterie dává motoru proud a motor točí koly. Jedeme!',
+    parts:[
+      { k:'podvozek', n:'podvozek', a:'podvozek', box:[100,250,380,34], svg:beam(100,250,380,34,'#ffc94a') },
+      { k:'kolo', n:'kolo', a:'kolo', box:[124,276,92,92], svg:wheel('w1',170,322,46) },
+      { k:'kolo', n:'kolo', a:'druhé kolo', box:[364,276,92,92], svg:wheel('w2',410,322,46) },
+      { k:'motor', n:'motor', a:'motor', box:[310,186,104,64], svg:motor(310,186,104,64) },
+      { k:'baterie', n:'baterie', a:'baterii', box:[170,180,100,70], svg:battery(170,192,100,58) },
+      { k:'kabel', n:'kabel', a:'kabel, ať motor dostane proud', box:[255,145,70,60], svg:cable('M 262 196 C 280 150, 300 150, 318 188') },
+      { k:'ridic', n:'řidič', a:'řidiče', box:[186,122,68,68], svg:'<text x="220" y="182" text-anchor="middle" font-size="62">🤖</text>' },
+    ],
+    async run(){
+      const m = $('#model'), w1 = $('#w1'), w2 = $('#w2');
+      const roll = dx => { m.setAttribute('transform', `translate(${dx} 0)`); const a = dx/46*180/Math.PI; w1.setAttribute('transform', `rotate(${a} 170 322)`); w2.setAttribute('transform', `rotate(${a} 410 322)`); };
+      sfx.motor(2.6); await anim(2600, t => roll(ease(t)*380)); await sleep(300);
+      sfx.motor(2.6); await anim(2600, t => roll(380 - ease(t)*380));
+    } },
+  { nazev:'Větrník', uvod:'Teď postavíme větrník. Polož díly na blikající místa.',
+    proc:'Motor točí malým červeným ozubeným kolem a to roztáčí velké modré kolo s vrtulí.',
+    parts:[
+      { k:'podstavec', n:'podstavec', a:'podstavec', box:[290,350,320,30], svg:beam(290,350,320,30,'#8c98ad') },
+      { k:'vez', n:'věž', a:'věž', box:[436,120,30,232], svg:beam(436,120,30,232,'#ffc94a') },
+      { k:'baterie', n:'baterie', a:'baterii', box:[320,280,90,68], svg:battery(320,290,90,58) },
+      { k:'motor', n:'motor', a:'motor', box:[522,100,80,56], svg:motor(522,100,80,56) },
+      { k:'kabel', n:'kabel', a:'kabel od baterie k motoru', box:[395,150,175,145], svg:cable('M 398 290 C 430 220, 562 236, 562 160') },
+      { k:'prevod', n:'ozubená kola', a:'ozubená kola', box:[408,86,124,84], svg:gear('g1',451,128,34,12,'#3d8bff') + gear('g2',505,128,20,7,'#e2403a') },
+      { k:'vrtule', n:'vrtule', a:'vrtuli', box:[333,10,236,236], svg:`<g id="vr">${[0,90,180,270].map(a => `<rect x="442" y="18" width="18" height="100" rx="9" fill="${a % 180 ? '#ffffff' : '#e2403a'}" stroke="${DARK}" stroke-width="2" transform="rotate(${a} 451 128)"/>`).join('')}<circle cx="451" cy="128" r="13" fill="#ffc94a" stroke="${DARK}" stroke-width="2"/></g>` },
+    ],
+    async run(){
+      const g1 = $('#g1'), g2 = $('#g2'), vr = $('#vr'); let a = 0, v = 0;
+      sfx.motor(4.5);
+      await anim(4500, t => {
+        v = t < .7 ? Math.min(9, v + .25) : Math.max(0, v - .35); a += v;
+        g1.setAttribute('transform', `rotate(${a} 451 128)`); vr.setAttribute('transform', `rotate(${a} 451 128)`);
+        g2.setAttribute('transform', `rotate(${-a*34/20} 505 128)`);
+      });
+    } },
+  { nazev:'Jeřáb', uvod:'A nakonec jeřáb, který zvedne krabici. Polož díly na blikající místa.',
+    proc:'Motor navíjí lano a jeřáb zvedne krabici nahoru.',
+    parts:[
+      { k:'podstavec', n:'podstavec', a:'podstavec', box:[110,350,330,30], svg:beam(110,350,330,30,'#8c98ad') },
+      { k:'vez', n:'věž', a:'věž', box:[160,112,34,240], svg:beam(160,112,34,240,'#ffc94a') },
+      { k:'rameno', n:'rameno', a:'rameno', box:[140,96,420,30], svg:beam(140,96,420,30,'#ffc94a') },
+      { k:'motor', n:'motor', a:'motor', box:[210,288,80,58], svg:motor(210,288,80,58) },
+      { k:'baterie', n:'baterie', a:'baterii', box:[320,280,90,68], svg:battery(320,292,90,56) },
+      { k:'kabel', n:'kabel', a:'kabel od motoru k baterii', box:[284,262,72,46], svg:cable('M 288 300 C 300 266, 330 266, 346 286') },
+      { k:'lano', n:'lano s háčkem', a:'lano s háčkem', box:[505,126,50,162], svg:'<line id="rope" x1="530" y1="126" x2="530" y2="250" stroke="#3a4152" stroke-width="4"/><path id="hook" d="M530 250 v14 a10 10 0 1 1 -10 10" stroke="#3a4152" stroke-width="5" fill="none" stroke-linecap="round"/>' },
+    ],
+    async run(){
+      const rope = $('#rope'), hook = $('#hook'), cargo = $('#cargo');
+      const set = (h, c) => { rope.setAttribute('y2', h); hook.setAttribute('transform', `translate(0 ${h - 250})`); if (c) cargo.setAttribute('y', h + 74); };
+      sfx.motor(1.2); await anim(1200, t => set(250 + ease(t)*48));
+      sfx.pop(); await sleep(300);
+      sfx.motor(2); await anim(2000, t => set(298 - ease(t)*150, true));
+      await sleep(900);
+      sfx.motor(2); await anim(2000, t => set(148 + ease(t)*150, true));
+      await anim(900, t => set(298 - ease(t)*48));
+    } },
+];
+const ease = t => t < .5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2)/2;
+const anim = (ms, fn) => new Promise(res => { const t0 = performance.now(); const f = now => { const t = Math.min(1, (now - t0)/ms); fn(t); t < 1 ? requestAnimationFrame(f) : res(); }; requestAnimationFrame(f); });
+const noIds = s => s.replace(/ id="[^"]+"/g, '');
+
+let mi = 0, M, step = 0, busy = false;
+const hotovo = new Set();
+const stage = MS.shell({
+  title:'Robotí dílna', sub:'Postav stroj a rozpohybuj ho', hero:'🤖🔩',
+  intro:'Postav z dílů auto, větrník a jeřáb. Pak je zapni a uvidíš, jak se hýbou.',
+  onStart: () => start(0),
+});
+stage.innerHTML = `
+  <div class="work"><svg viewBox="0 0 900 420" id="svg" aria-label="Pracovní deska"></svg></div>
+  <div class="tray" id="tray"></div>
+  <div class="acts"><button class="big" id="runBtn" hidden>Spustit ▶</button><button class="gbtn" id="nextBtn" hidden>Další stroj ➜</button></div>`;
+$('#runBtn').addEventListener('click', run);
+$('#nextBtn').addEventListener('click', () => { let n = (mi + 1) % MODELS.length; start(n); });
+
+function start(i, speak = true){
+  mi = i; M = MODELS[i]; step = 0; busy = false;
+  const svg = $('#svg');
+  svg.innerHTML = `<line x1="0" y1="381" x2="900" y2="381" stroke="rgba(238,244,251,.25)" stroke-width="3"/>`
+    + (M.nazev === 'Jeřáb' ? '<text id="cargo" x="530" y="372" text-anchor="middle" font-size="56">📦</text>' : '')
+    + `<g id="ghosts">${M.parts.map((p, j) => `<g class="ghost" data-j="${j}">${noIds(p.svg)}</g>`).join('')}</g><g id="model"></g>`;
+  const tray = $('#tray'); tray.innerHTML = ''; tray.hidden = false;
+  shuffle(M.parts.map((p, j) => j)).forEach(j => {
+    const p = M.parts[j], [x, y, w, h] = p.box, pad = 8, s = Math.max(w, h) + pad*2;
+    const b = document.createElement('button'); b.className = 'part'; b.dataset.k = p.k;
+    b.setAttribute('aria-label', p.n);
+    b.innerHTML = `<svg viewBox="${x + w/2 - s/2} ${y + h/2 - s/2} ${s} ${s}">${noIds(p.svg)}</svg>`;
+    drag(b, { can: () => !busy, onTap: () => tapPart(b), onDrop: (px, py) => dropPart(b, px, py) });
+    tray.appendChild(b);
+  });
+  $('#runBtn').hidden = true; $('#nextBtn').hidden = true;
+  mark();
+  MS.dots(MODELS.length, i, hotovo, j => { if (!busy) start(j); });
+  coach(M.uvod, '', speak && MS.started());
+}
+function mark(){
+  document.querySelectorAll('.ghost').forEach(g => g.classList.toggle('next', +g.dataset.j === step));
+  const hint = document.querySelectorAll('.part'); hint.forEach(b => b.classList.remove('hint'));
+}
+const cur = () => M.parts[step];
+function placeIt(b){
+  const p = cur();
+  $('#model').insertAdjacentHTML('beforeend', `<g class="placed">${p.svg}</g>`);
+  document.querySelector(`.ghost[data-j="${step}"]`)?.remove();
+  b.remove(); sfx.ok(); step++;
+  const g = $('#model').lastElementChild; burstEl(g, 24);
+  if (step >= M.parts.length) return built();
+  mark();
+  coach(`Výborně! Teď potřebuju ${cur().a}.`, 'ok');
+}
+function tapPart(b){
+  if (busy || step >= M.parts.length) return;
+  if (b.dataset.k === cur().k){ placeIt(b); return; }
+  sfx.tap(); coach(`To je ${M.parts.find(p => p.k === b.dataset.k).n}. Teď ale potřebuju ${cur().a}.`);
+}
+function dropPart(b, x, y){
+  if (busy || step >= M.parts.length) return false;
+  const gh = document.querySelector(`.ghost[data-j="${step}"]`);
+  const near = gh && MS.hit(x, y, [gh], 50);
+  if (!near){ coach('Polož díl na místo, které bliká žlutě.', 'err'); return false; }
+  if (b.dataset.k !== cur().k){
+    sfx.no(); coach(`Tohle je ${M.parts.find(p => p.k === b.dataset.k).n}. Sem patří ${cur().n}.`, 'err'); return false;
+  }
+  placeIt(b); return true;
+}
+async function built(){
+  sfx.win(); $('#tray').hidden = true;
+  $('#runBtn').hidden = false; $('#runBtn').classList.add('hint');
+  coach(`Hurá, ${M.nazev.toLowerCase()} je ${M.nazev === 'Auto' ? 'postavené' : 'postavený'}! Zmáčkni Spustit a uvidíš, jestli funguje.`, 'ok');
+}
+async function run(){
+  if (busy) return; busy = true; MS.audio();
+  $('#runBtn').classList.remove('hint'); $('#runBtn').disabled = true;
+  coach(M.proc, 'ok');
+  await M.run();
+  hotovo.add(mi); MS.dots(MODELS.length, mi, hotovo, j => { if (!busy) start(j); });
+  $('#runBtn').disabled = false; busy = false;
+  if (hotovo.size >= MODELS.length){ await sleep(400); return MS.finale('🛠️🤖', 'Postavili jste auto, větrník i jeřáb. Jste skvělí konstruktéři!', () => { hotovo.clear(); start(0); }); }
+  $('#nextBtn').hidden = false; $('#nextBtn').classList.add('hint');
+  coach('Funguje to! Můžeš ho spustit znovu, nebo postavit další stroj.', 'ok');
+}
+start(0, false);
+})();
+</script>
+</body>
+</html>

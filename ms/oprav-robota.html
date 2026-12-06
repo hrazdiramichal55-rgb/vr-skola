@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0c1a3b">
+<title>Oprav robota</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap">
+<link rel="stylesheet" href="zaklad.css">
+<style>
+:root{--cell:clamp(44px,min(calc((100vw - 48px)/5),calc((100vh - 400px)/4)),120px); --t:clamp(46px,calc(var(--cell)*.62),70px)}
+.board{position:relative; border-radius:20px; overflow:hidden; background:#e9f4e4; box-shadow:0 0 0 6px rgba(255,255,255,.14),0 20px 44px rgba(0,0,0,.45)}
+#cells{display:grid; grid-template-columns:repeat(5,var(--cell)); grid-template-rows:repeat(4,var(--cell))}
+.cell{display:grid; place-items:center; box-shadow:inset 0 0 0 1px #c5dcc0; font-size:calc(var(--cell)*.6); line-height:1}
+.cell.start{background:radial-gradient(circle,#cfe6fb 0 38%,transparent 40%)}
+.cell.goal{background:radial-gradient(circle,#fff3c7,transparent 72%)}
+.cell.trail::after{content:""; width:18%; height:18%; border-radius:50%; background:#8fb6e8; opacity:.7}
+.cell.goal.trail::after,.cell.block.trail::after{display:none}
+#robot{position:absolute; left:0; top:0; width:var(--cell); height:var(--cell); display:grid; place-items:center; z-index:2; pointer-events:none; transition:transform .45s cubic-bezier(.4,.1,.3,1)}
+#robot span{font-size:calc(var(--cell)*.66); line-height:1; display:block}
+#robot.shake span{animation:ms-shake .5s}
+#robot.hop span{animation:hop .9s}
+@keyframes hop{30%{transform:translateY(-30%) scale(1.15)}55%{transform:none}75%{transform:translateY(-14%)}}
+.prog{display:flex; flex-wrap:wrap; gap:8px; align-items:flex-start; justify-content:center; padding:10px; border-radius:18px; background:var(--card); max-width:100%; box-sizing:border-box}
+.pt{display:flex; flex-direction:column; align-items:center; gap:4px}
+.arr{width:var(--t); height:var(--t); border:0; border-radius:14px; padding:0; cursor:pointer; display:grid; place-items:center; color:var(--ink);
+  background:linear-gradient(#ffdc80,var(--gold)); box-shadow:0 5px 0 var(--gold-d); transition:transform .15s}
+.arr svg{width:66%; height:66%; fill:currentColor; transition:transform .25s}
+.arr:active{transform:translateY(3px); box-shadow:0 2px 0 var(--gold-d)}
+.arr.active{outline:4px solid #fff; transform:scale(1.12)}
+.arr.bad{background:var(--berry); color:#fff; box-shadow:0 5px 0 #8f2622; animation:ms-shake .5s}
+.x{width:34px; height:28px; border:0; border-radius:10px; cursor:pointer; font-size:16px; color:var(--ink); background:var(--frost); box-shadow:0 3px 0 var(--frost-d)}
+.plus{width:var(--t); height:var(--t); border:3px dashed rgba(238,244,251,.5); border-radius:14px; background:transparent; color:var(--snow); font-size:calc(var(--t)*.6); font-weight:800; cursor:pointer}
+.ctrl{display:flex; gap:16px; align-items:center}
+.go{width:clamp(64px,11vmin,96px); height:clamp(64px,11vmin,96px); border-radius:50%; border:0; cursor:pointer; color:#fff; display:grid; place-items:center;
+  background:linear-gradient(#4fcf90,var(--pine)); box-shadow:0 7px 0 var(--pine-d),0 12px 18px rgba(0,0,0,.35)}
+.go svg{width:55%; height:55%; fill:currentColor}
+.go:active{transform:translateY(5px); box-shadow:0 2px 0 var(--pine-d)}
+.go:disabled,.gbtn:disabled{opacity:.45}
+</style>
+</head>
+<body>
+<script src="zaklad.js"></script>
+<script>
+(() => {
+const { $, sleep, sfx, coach, burstEl } = MS;
+const COLS = 5, ROWS = 4, MAXP = 10;
+const DIRS = { U:[0,-1,0], R:[1,0,90], D:[0,1,180], L:[-1,0,270] };
+const NEXT = { U:'R', R:'D', D:'L', L:'U' };
+const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 21.5 12.5H15.5V21.5H8.5V12.5H2.5Z"/></svg>';
+// s = start, g = baterka, o = kameny, p = program s chybou
+const LEVELS = [
+  { s:[0,1], g:[3,1], o:[], p:'RRU', uvod:'Ahoj! Chci dojet pro baterku, ale můj program má chybu. Pusť ho zeleným tlačítkem a dívej se, kde se spletu. Když na šipku ťukneš, otočí se.' },
+  { s:[0,1], g:[2,2], o:[], p:'RDD', uvod:'Zase chyba! Jedna šipka míří špatně. Najdi ji a otoč.' },
+  { s:[0,1], g:[3,1], o:[], p:'RRRR', uvod:'Teď jedu moc daleko. Jedna šipka je navíc. Smaž ji křížkem.' },
+  { s:[0,0], g:[3,2], o:[], p:'RRRD', uvod:'Teď mi jedna šipka chybí. Přidej ji plusem a otoč, kam je potřeba.' },
+  { s:[0,2], g:[4,2], o:[[2,2],[2,3]], p:'RURRUR', uvod:'Pozor na kameny! Pusť program a najdi, která šipka mě pošle špatně.' },
+];
+let lvl = 0, L, prog = [], pos = [0,0], busy = false, bad = -1;
+const hotovo = new Set();
+const stage = MS.shell({
+  title:'Oprav robota', sub:'Najdi chybu v programu', hero:'🤖🔧',
+  intro:'Robot má v programu chybu a nedojede pro baterku. Pusť program, podívej se, kde se spletl, a oprav ho.',
+  onStart: () => start(0),
+});
+stage.innerHTML = `
+  <div class="board"><div id="cells"></div><div id="robot"><span>🤖</span></div></div>
+  <div class="prog" id="prog" aria-label="Program robota"></div>
+  <div class="ctrl">
+    <button class="gbtn" id="reset">↺ Původní program</button>
+    <button class="go" id="go" aria-label="Pustit program"><svg viewBox="0 0 24 24"><path d="M8 4.5 20 12 8 19.5Z"/></svg></button>
+  </div>`;
+$('#go').addEventListener('click', run);
+$('#reset').addEventListener('click', () => { if (busy) return; prog = [...L.p]; bad = -1; clearTrail(); sfx.tap(); renderProg(); });
+
+const cellEl = (x, y) => document.querySelectorAll('.cell')[y*COLS + x];
+function place(p, anim = true){
+  const r = $('#robot'); if (!anim) r.style.transition = 'none';
+  r.style.transform = `translate(calc(${p[0]} * var(--cell)), calc(${p[1]} * var(--cell)))`;
+  if (!anim){ r.offsetWidth; r.style.transition = ''; }
+}
+function clearTrail(){ document.querySelectorAll('.cell.trail').forEach(c => c.classList.remove('trail')); }
+function start(i, speak = true){
+  lvl = i; L = LEVELS[i]; prog = [...L.p]; pos = [...L.s]; busy = false; bad = -1;
+  const cells = $('#cells'); cells.innerHTML = '';
+  for (let y=0;y<ROWS;y++) for (let x=0;x<COLS;x++){
+    const c = document.createElement('div'); c.className = 'cell';
+    if (x===L.g[0] && y===L.g[1]){ c.classList.add('goal'); c.textContent = '🔋'; }
+    else if (L.o.some(o => o[0]===x && o[1]===y)){ c.classList.add('block'); c.textContent = '🪨'; }
+    else if (x===L.s[0] && y===L.s[1]) c.classList.add('start');
+    cells.appendChild(c);
+  }
+  place(pos, false); renderProg(); setBusy(false);
+  MS.dots(LEVELS.length, i, hotovo, j => { if (!busy) start(j); });
+  coach(L.uvod, '', speak && MS.started());
+}
+function setBusy(b){ busy = b; $('#go').disabled = b; $('#reset').disabled = b; document.querySelectorAll('#prog button').forEach(x => x.disabled = b); }
+function renderProg(active = -1){
+  const p = $('#prog'); p.innerHTML = '';
+  prog.forEach((d, i) => {
+    const t = document.createElement('div'); t.className = 'pt';
+    t.innerHTML = `<button class="arr${i===active?' active':''}${i===bad?' bad':''}" aria-label="Otočit šipku ${i+1}">${ARROW}</button><button class="x" aria-label="Smazat šipku ${i+1}">✕</button>`;
+    t.querySelector('svg').style.transform = `rotate(${DIRS[d][2]}deg)`;
+    t.querySelector('.arr').onclick = () => { if (busy) return; prog[i] = NEXT[prog[i]]; bad = -1; sfx.tap(); renderProg(); };
+    t.querySelector('.x').onclick = () => { if (busy) return; prog.splice(i, 1); bad = -1; MS.tone(440,.12,'triangle',.12,0,280); renderProg(); };
+    p.appendChild(t);
+  });
+  if (prog.length < MAXP){
+    const plus = document.createElement('button'); plus.className = 'plus'; plus.textContent = '+'; plus.setAttribute('aria-label', 'Přidat šipku');
+    plus.onclick = () => { if (busy) return; prog.push('R'); bad = -1; MS.sfx.pop(); renderProg(); };
+    p.appendChild(plus);
+  }
+}
+const steps = n => n === 1 ? '1 krok' : n < 5 ? `${n} kroky` : `${n} kroků`;
+function howFar(){
+  const dx = L.g[0]-pos[0], dy = L.g[1]-pos[1], p = [];
+  if (dx) p.push(steps(Math.abs(dx)) + (dx > 0 ? ' doprava' : ' doleva'));
+  if (dy) p.push(steps(Math.abs(dy)) + (dy > 0 ? ' dolů' : ' nahoru'));
+  return p.join(' a ');
+}
+async function run(){
+  if (busy) return; MS.audio();
+  if (!prog.length){ coach('Program je prázdný. Přidej šipky plusem.', 'err'); return; }
+  setBusy(true); bad = -1; clearTrail();
+  pos = [...L.s]; place(pos, false); await sleep(150);
+  for (let i=0;i<prog.length;i++){
+    const [dx, dy] = DIRS[prog[i]]; renderProg(i); setBusy(true);
+    const n = [pos[0]+dx, pos[1]+dy];
+    const edge = n[0]<0 || n[1]<0 || n[0]>=COLS || n[1]>=ROWS;
+    if (edge || L.o.some(o => o[0]===n[0] && o[1]===n[1])){
+      place([pos[0]+dx*.35, pos[1]+dy*.35]); await sleep(230); place(pos);
+      sfx.bonk(); $('#robot').classList.add('shake'); bad = i; renderProg(); setBusy(true);
+      coach(edge ?'Jejda! Tam už je kraj. Chyba je v červené šipce. Ťukni na ni a otoč ji, nebo ji smaž.'
+                       : 'Au, kámen! Do něj mě poslala červená šipka. Ťukni na ni a otoč ji.', 'err');
+      await sleep(700); $('#robot').classList.remove('shake'); return reset();
+    }
+    cellEl(pos[0], pos[1]).classList.add('trail');
+    pos = n; place(pos); sfx.step(i); await sleep(560);
+  }
+  if (pos[0]===L.g[0] && pos[1]===L.g[1]) return win();
+  $('#robot').classList.add('shake'); MS.sfx.no();
+  coach(`Zastavil jsem se, ale baterka je ještě ${howFar()}. Co v programu chybí nebo přebývá?`, 'err');
+  await sleep(700); $('#robot').classList.remove('shake'); reset();
+}
+async function reset(){ pos = [...L.s]; place(pos); await sleep(400); renderProg(); setBusy(false); }
+async function win(){
+  hotovo.add(lvl); renderProg(); setBusy(true);
+  $('#robot').classList.add('hop'); sfx.win(); burstEl(cellEl(L.g[0], L.g[1]), 80);
+  cellEl(L.g[0], L.g[1]).textContent = '⚡';
+  MS.dots(LEVELS.length, lvl, hotovo, j => { if (!busy) start(j); });
+  await coach('Hurá, program funguje! Mám baterku a zase jsem nabitý.', 'ok');
+  $('#robot').classList.remove('hop'); await sleep(600);
+  if (hotovo.size >= LEVELS.length) return MS.finale('🔧🤖', 'Všechny programy jsou opravené. Jste opraváři robotů!', () => { hotovo.clear(); start(0); });
+  let n = (lvl + 1) % LEVELS.length; while (hotovo.has(n)) n = (n + 1) % LEVELS.length;
+  start(n);
+}
+start(0, false);
+})();
+</script>
+</body>
+</html>
