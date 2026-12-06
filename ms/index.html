@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hry pro MŠ">
+<meta name="theme-color" content="#0c1a3b">
+<title>Hry pro MŠ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap">
+<style>
+:root{
+  --night:#0c1a3b; --night2:#1d3170; --snow:#eef4fb; --ink:#13213f; --gold:#ffc94a;
+  --font:"Baloo 2","Trebuchet MS","Segoe UI",system-ui,sans-serif;
+  color-scheme:dark;
+}
+html{min-height:100%; box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px)}
+body{
+  margin:0; min-height:100%; font-family:var(--font); color:var(--snow);
+  background:radial-gradient(ellipse at 50% -10%,var(--night2),var(--night) 70%) fixed; background-color:var(--night);
+  -webkit-tap-highlight-color:transparent;
+}
+.wrap{
+  max-width:1100px; margin:0 auto; box-sizing:border-box; padding-block:28px 36px;
+  padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:flex; flex-direction:column; gap:24px;
+}
+header{text-align:center}
+header h1{margin:0; font-size:clamp(30px,6vw,56px); line-height:1.05}
+header p{margin:6px 0 0; font-size:clamp(15px,2vw,20px); opacity:.75}
+.games{display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:20px}
+.game{
+  display:flex; flex-direction:column; align-items:center; gap:10px; padding:26px 18px 22px; border-radius:26px;
+  text-decoration:none; color:var(--ink); background:var(--snow); text-align:center;
+  box-shadow:0 8px 0 #9fb2cf,0 16px 28px rgba(0,0,0,.4); transition:transform .1s, box-shadow .1s;
+}
+.game:active{transform:translateY(6px); box-shadow:0 2px 0 #9fb2cf,0 6px 12px rgba(0,0,0,.3)}
+.game:focus-visible{outline:4px solid var(--gold); outline-offset:4px}
+.game .ico{font-size:clamp(64px,11vw,96px); line-height:1}
+.game h2{margin:0; font-size:clamp(22px,2.8vw,30px); line-height:1.1}
+.game p{margin:0; font-size:16px; line-height:1.35; opacity:.75; max-width:28ch}
+footer{text-align:center; font-size:14px; opacity:.6}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Hry pro MŠ</h1>
+    <p>Robotický kroužek ZŠ a MŠ Ostrov u Macochy</p>
+  </header>
+  <nav class="games">
+    <a class="game" href="robot-jezisek.html">
+      <span class="ico">🤖🎁</span>
+      <h2>Robot nese dárek</h2>
+      <p>Šipkami naprogramuj robota, ať donese dárek pod stromeček.</p>
+    </a>
+    <a class="game" href="vanocni-retez.html">
+      <span class="ico">🔴⭐🔵</span>
+      <h2>Vánoční řetěz</h2>
+      <p>Najdi ozdobu, která v řetězu chybí, a ozdob stromeček.</p>
+    </a>
+    <a class="game" href="zahraj-koledu.html">
+      <span class="ico">🎶🔔</span>
+      <h2>Zahraj koledu</h2>
+      <p>Zahraj si na xylofonu a doplň tón, který v koledě chybí.</p>
+    </a>
+  </nav>
+  <footer>Pro nejlepší hlas stáhněte na iPadu českou Zuzanu (vylepšenou): Nastavení › Zpřístupnění › Mluvený obsah › Hlasy</footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0c1a3b">
+<style>html{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px}img{max-width:100%}.home{display:grid;place-items:center;text-decoration:none;flex:none}</style>
+<title>Vánoční řetěz</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap">
+<style>
+/* Layout: one-screen pattern game — the tree that fills up with ornaments on one side, the garland with a missing piece and three big choices on the other. Single deliberate night-winter look shared with the robot game. */
+:root{
+  --night:#0c1a3b; --night2:#1d3170; --snow:#eef4fb; --ink:#13213f;
+  --gold:#ffc94a; --berry:#e2403a; --pine:#1f8a5b; --pine2:#2fae74; --pine-d:#0f5a39;
+  --rope:#c9a45a; --card:rgba(255,255,255,.08);
+  --font:"Baloo 2","Trebuchet MS","Segoe UI",system-ui,sans-serif;
+  --o:clamp(46px,9vmin,92px);
+  color-scheme:dark;
+}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{
+  background:radial-gradient(ellipse at 50% -10%,var(--night2),var(--night) 70%) fixed; background-color:var(--night);
+  color:var(--snow); font-family:var(--font); overflow:hidden;
+  user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+}
+button{font-family:inherit; touch-action:manipulation}
+button:focus-visible{outline:4px solid #fff; outline-offset:3px}
+#snow,#fx{position:fixed; inset:0; width:100%; height:100%; pointer-events:none}
+#snow{z-index:0} #fx{z-index:80}
+
+.app{
+  position:relative; z-index:1; height:100%; box-sizing:border-box; display:flex; flex-direction:column; gap:10px;
+  padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px)); padding-block:10px 14px;
+}
+.top{display:flex; align-items:center; justify-content:space-between; gap:12px}
+.top h1{margin:0; font-size:clamp(18px,2.6vw,30px); font-weight:800; line-height:1.1}
+.top h1 small{display:block; font-size:.55em; font-weight:600; opacity:.7; letter-spacing:.04em}
+.sound{width:46px; height:46px; border-radius:50%; border:0; background:rgba(255,255,255,.12); color:var(--snow); font-size:22px; cursor:pointer; flex:none}
+
+.coach{
+  align-self:center; max-width:min(920px,100%); box-sizing:border-box;
+  display:flex; align-items:center; gap:12px; padding:8px 16px 8px 10px; border:0; border-radius:20px; cursor:pointer;
+  text-align:left; color:var(--ink); background:var(--snow); font-size:clamp(15px,2vw,22px); font-weight:600; line-height:1.25;
+  box-shadow:0 6px 18px rgba(0,0,0,.3);
+}
+.coach .face{font-size:1.7em; line-height:1}
+.coach .rep{margin-left:6px; opacity:.55; font-size:.9em}
+.coach.err{background:#ffe3e0} .coach.ok{background:#fff3c7}
+.coach.pop{animation:pop .35s}
+@keyframes pop{0%{transform:scale(.92)}60%{transform:scale(1.04)}100%{transform:none}}
+
+main{flex:1; min-height:0; display:flex; align-items:center; justify-content:center; gap:clamp(16px,4vw,56px)}
+body.tall main{flex-direction:column; gap:14px}
+
+/* stromeček */
+.treebox{position:relative; flex:none; height:min(100%,62vh); aspect-ratio:3/4; max-width:40vw}
+body.tall .treebox{height:auto; width:min(46vw,260px); max-width:none}
+.treebox svg{width:100%; height:100%; display:block; overflow:visible}
+.treebox .spot{position:absolute; transform:translate(-50%,-50%); width:calc(var(--o)*.62); height:calc(var(--o)*.62); display:grid; place-items:center}
+.treebox .spot > .orn{--s:100%}
+.star{cursor:pointer; transition:filter .5s}
+.star path{fill:#6d6a55; transition:fill .5s}
+.lit .star path{fill:var(--gold)}
+.lit .star{filter:drop-shadow(0 0 14px var(--gold)) drop-shadow(0 0 30px var(--gold))}
+.ready .star{animation:beat 1s infinite; transform-origin:50% 9%; transform-box:view-box}
+@keyframes beat{50%{transform:scale(1.12)}}
+.bulb{fill:#3a4a6e; transition:fill .4s}
+.lit .bulb{animation:twinkle 1.2s infinite alternate}
+.lit .bulb:nth-child(3n){animation-delay:.4s} .lit .bulb:nth-child(3n+1){animation-delay:.8s}
+@keyframes twinkle{from{fill:#ffe18a}to{fill:#ff7a5c}}
+
+/* řetěz */
+.play{display:flex; flex-direction:column; align-items:center; gap:clamp(16px,3.2vh,34px); min-width:0}
+.garland{position:relative; display:flex; gap:clamp(6px,1.4vw,14px); padding:18px 10px 6px; border-radius:20px; background:var(--card); max-width:100%; box-sizing:border-box}
+.garland::before{content:""; position:absolute; left:10px; right:10px; top:14px; height:4px; border-radius:2px; background:var(--rope)}
+.slot{position:relative; width:var(--o); height:calc(var(--o)*1.25); display:flex; justify-content:center; padding-top:calc(var(--o)*.22); box-sizing:border-box}
+.slot::before{content:""; position:absolute; top:0; left:50%; width:2px; height:calc(var(--o)*.24); background:var(--rope)}
+.slot.sing .orn{transform:scale(1.22); filter:drop-shadow(0 0 12px #fff)}
+.slot.q{animation:qpulse 1.2s infinite}
+.slot.q .qm{width:var(--o); height:var(--o); border-radius:50%; border:3px dashed var(--gold); display:grid; place-items:center; font-size:calc(var(--o)*.55); font-weight:800; color:var(--gold); box-sizing:border-box}
+@keyframes qpulse{50%{transform:translateY(-6px)}}
+.slot.drop .orn{animation:dropin .45s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes dropin{from{transform:translateY(-40px) scale(.3); opacity:0}}
+
+/* ozdoby */
+.orn{--s:var(--o); width:var(--s); height:var(--s); display:grid; place-items:center; line-height:1; transition:transform .2s, filter .2s}
+.orn.ball{border-radius:50%; position:relative;
+  background:radial-gradient(circle at 34% 30%,#fff 0 7%,var(--c) 32%,color-mix(in srgb,var(--c) 55%,#000) 100%);
+  box-shadow:inset 0 -4px 8px rgba(0,0,0,.25)}
+.orn.ball::before{content:""; position:absolute; top:-9%; left:50%; width:26%; height:14%; margin-left:-13%; border-radius:3px; background:var(--gold)}
+.orn.emo{font-size:calc(var(--s)*.86)}
+
+.choices{display:flex; gap:clamp(14px,3vw,36px)}
+.choice{
+  width:calc(var(--o)*1.55); height:calc(var(--o)*1.55); border-radius:28px; border:0; cursor:pointer; padding:0;
+  display:grid; place-items:center; background:var(--snow); box-shadow:0 8px 0 #9fb2cf,0 14px 22px rgba(0,0,0,.35);
+  transition:transform .1s, box-shadow .1s, opacity .3s;
+}
+.choice:active{transform:translateY(6px); box-shadow:0 2px 0 #9fb2cf}
+.choice.no{animation:shake .5s; opacity:.35}
+.choice.help{animation:help 1s infinite}
+.choice:disabled{cursor:default}
+@keyframes shake{20%{transform:translateX(-12px) rotate(-6deg)}40%{transform:translateX(12px) rotate(6deg)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+@keyframes help{50%{transform:scale(1.1); box-shadow:0 8px 0 #9fb2cf,0 0 0 10px rgba(255,201,74,.6)}}
+
+.dots{display:flex; gap:6px}
+.dots i{width:12px; height:12px; border-radius:50%; background:rgba(238,244,251,.25)}
+.dots i.done{background:var(--gold)}
+.dots i.now{outline:2px solid var(--gold); outline-offset:2px}
+
+.overlay{
+  position:fixed; inset:0; z-index:50; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; text-align:center; box-sizing:border-box;
+  padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px)); padding-block:24px;
+  background:radial-gradient(ellipse at 50% 20%,#24418a,#070f26 75%);
+}
+.overlay h1{margin:0; font-size:clamp(30px,6vw,64px); line-height:1.05; text-wrap:balance}
+.overlay p{margin:0; max-width:34ch; font-size:clamp(17px,2.4vw,26px); line-height:1.35; opacity:.9}
+.hero{display:flex; gap:12px; align-items:flex-end}
+.hero .orn{--s:clamp(44px,10vmin,90px)}
+.big{border:0; border-radius:999px; cursor:pointer; padding:14px 34px; font-size:clamp(20px,3vw,32px); font-weight:800; color:#fff;
+  background:linear-gradient(#4fcf90,var(--pine)); box-shadow:0 7px 0 var(--pine-d),0 14px 22px rgba(0,0,0,.4)}
+.big:active{transform:translateY(5px); box-shadow:0 2px 0 var(--pine-d)}
+.again{position:fixed; z-index:40; left:50%; transform:translateX(-50%); bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+.again:active{transform:translate(-50%,5px)}
+@media (prefers-reduced-motion:reduce){ .slot.q,.ready .star,.choice.help{animation:none} }
+</style>
+
+<canvas id="snow" aria-hidden="true"></canvas>
+
+<div class="app">
+  <header class="top">
+    <h1>Vánoční řetěz <small>Co patří na otazník?</small></h1>
+    <div class="dots" id="dots" aria-label="Postup"></div>
+    <a class="sound home" href="./" aria-label="Zpět na výběr her">🏠</a>
+    <button class="sound" id="soundBtn" aria-label="Vypnout zvuk">🔊</button>
+  </header>
+  <button class="coach" id="coach" aria-label="Zopakovat návod"><span class="face">🤖</span><span id="coachText"></span><span class="rep" aria-hidden="true">🔁</span></button>
+  <main>
+    <div class="treebox" id="treebox">
+      <svg viewBox="0 0 300 400" aria-hidden="true">
+        <rect x="128" y="330" width="44" height="50" rx="6" fill="#7a4a2a"/>
+        <path d="M150 40 250 170H210L270 260H220L285 340H15L80 260H30L90 170H50Z" fill="var(--pine)"/>
+        <path d="M150 40 250 170H210L270 260H220L285 340H150Z" fill="var(--pine2)" opacity=".35"/>
+        <g id="bulbs">
+          <circle class="bulb" cx="120" cy="150" r="6"/><circle class="bulb" cx="185" cy="160" r="6"/><circle class="bulb" cx="95" cy="225" r="6"/>
+          <circle class="bulb" cx="150" cy="215" r="6"/><circle class="bulb" cx="210" cy="235" r="6"/><circle class="bulb" cx="70" cy="300" r="6"/>
+          <circle class="bulb" cx="130" cy="290" r="6"/><circle class="bulb" cx="190" cy="300" r="6"/><circle class="bulb" cx="245" cy="310" r="6"/>
+        </g>
+        <g class="star" id="star"><path d="M150 6 159 28 183 29 164 44 171 67 150 54 129 67 136 44 117 29 141 28Z"/></g>
+      </svg>
+    </div>
+    <div class="play">
+      <div class="garland" id="garland" aria-label="Řetěz ozdob"></div>
+      <div class="choices" id="choices"></div>
+    </div>
+  </main>
+</div>
+
+<div class="overlay" id="intro">
+  <div class="hero" id="introHero"></div>
+  <h1>Vánoční řetěz</h1>
+  <p>Ozdoby na řetězu jdou pořád stejně dokola. Najdi tu, která chybí, a ozdob s robotem stromeček.</p>
+  <button class="big" id="startBtn">Hrát ▶</button>
+</div>
+<button class="big again" id="againBtn" hidden>Hrát znovu ↻</button>
+
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<script>
+(() => {
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ozdoby: barva/emoji, jméno pro mluvení, tón
+const ITEMS = {
+  red:   { c:'#e2403a', name:'červená',  f:523 },
+  blue:  { c:'#3d8bff', name:'modrá',    f:587 },
+  yel:   { c:'#ffc94a', name:'žlutá',    f:659 },
+  pur:   { c:'#b25cff', name:'fialová',  f:698 },
+  star:  { e:'⭐',       name:'hvězda',   f:784 },
+  bell:  { e:'🔔',       name:'zvonek',   f:880 },
+  candy: { e:'🍬',       name:'bonbon',   f:988 },
+  flake: { e:'❄️',       name:'vločka',   f:1047 },
+};
+const BALLS = ['red','blue','yel','pur'], EMOS = ['star','bell','candy','flake'];
+// p = vzor, n = délka řady, m = kde chybí, k = druh ozdob
+const ROUNDS = [
+  { p:'AB',   n:6, m:5, k:'ball' },
+  { p:'AB',   n:6, m:5, k:'emo'  },
+  { p:'AAB',  n:6, m:5, k:'ball' },
+  { p:'ABB',  n:6, m:5, k:'mix'  },
+  { p:'ABC',  n:6, m:5, k:'ball' },
+  { p:'AB',   n:6, m:3, k:'mix'  },
+  { p:'AABB', n:7, m:6, k:'emo'  },
+  { p:'ABC',  n:7, m:6, k:'mix'  },
+];
+// místa na stromečku (procenta)
+const SPOTS = [[40,40],[62,44],[30,58],[52,55],[72,60],[22,78],[46,75],[68,78]];
+
+let round = 0, seq = [], answer = '', tries = 0, busy = false, soundOn = true, lastLine = '', placed = [];
+
+/* ---------- zvuk a hlas ---------- */
+let ac;
+function audio(){ if (!ac){ try { ac = new (window.AudioContext||window.webkitAudioContext)(); } catch(e){} } if (ac && ac.state==='suspended') ac.resume(); return ac; }
+function tone(f, d=.2, type='triangle', v=.16, when=0, slide){
+  if (!soundOn) return; const a = audio(); if (!a) return;
+  const t = a.currentTime+when, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(f,t); if (slide) o.frequency.exponentialRampToValueAtTime(slide,t+d);
+  g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(v,t+.01); g.gain.exponentialRampToValueAtTime(.0001,t+d);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t+d+.05);
+}
+const sfx = {
+  no: () => { tone(330,.2,'square',.07); tone(247,.35,'square',.07,.18); },
+  yes: () => [784,988,1175].forEach((f,i) => tone(f,.2,'triangle',.15,i*.08)),
+  fan: () => [[523,0],[659,.15],[784,.3],[1047,.45],[784,.7],[1047,.85],[1319,1.05]].forEach(([f,w]) => tone(f,.35,'triangle',.16,w)),
+  bell: n => { for (let i=0;i<n;i++){ const w=i*.2, f=i%2?1760:1568; tone(f,1,'sine',.1,w); tone(f*2,.35,'sine',.03,w); } },
+};
+let speakDone = Promise.resolve();
+function say(t){
+  if (!soundOn || !('speechSynthesis' in window)) return Promise.resolve();
+  try {
+    const vs = speechSynthesis.getVoices(), v = vs.filter(v => /^cs/i.test(v.lang)).sort((a,b) => vq(b)-vq(a))[0];
+    if (vs.length && !v) return Promise.resolve();
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(t); u.lang = 'cs-CZ'; if (v) u.voice = v; u.rate = .95; u.pitch = 1;
+    const p = new Promise(r => { u.onend = r; u.onerror = r; setTimeout(r, 400 + t.length*85); });
+    speechSynthesis.speak(u); return p;
+  } catch(e){ return Promise.resolve(); }
+}
+try { speechSynthesis.getVoices(); } catch(e){}
+// nejlidštější hlas: neuronové (Edge), prémiové a vylepšené (iPad), Google; starý Jakub až nakonec
+function vq(v){
+  const n = v.name.toLowerCase(); let s = 0;
+  if (/natural|neural/.test(n)) s += 6;
+  if (/premium|prémiov/.test(n)) s += 5;
+  if (/enhanced|vylepšen/.test(n)) s += 4;
+  if (/google/.test(n)) s += 2;
+  if (/online/.test(n)) s += 1;
+  if (/jakub/.test(n)) s -= 2;
+  return s;
+}
+function coach(text, kind='', speak=true){
+  const c = $('#coach'); $('#coachText').textContent = text; lastLine = text;
+  c.classList.toggle('err', kind==='err'); c.classList.toggle('ok', kind==='ok');
+  c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
+  return speak ? say(text) : Promise.resolve();
+}
+
+/* ---------- ozdoby ---------- */
+function orn(id){
+  const it = ITEMS[id], d = document.createElement('span');
+  if (it.e){ d.className = 'orn emo'; d.textContent = it.e; } else { d.className = 'orn ball'; d.style.setProperty('--c', it.c); }
+  return d;
+}
+function pick(arr, n){ const a = [...arr].sort(() => Math.random()-.5); return a.slice(0,n); }
+function pool(k){ return k==='ball' ? BALLS : k==='emo' ? EMOS : [...BALLS, ...EMOS]; }
+
+/* ---------- kolo ---------- */
+function layout(){ document.body.classList.toggle('tall', innerHeight > innerWidth*1.05); sizeCanvases(); }
+function dots(){
+  const d = $('#dots'); d.innerHTML = '';
+  ROUNDS.forEach((_,i) => { const x = document.createElement('i'); if (i < placed.length) x.className = 'done'; else if (i===round) x.className = 'now'; d.appendChild(x); });
+}
+function names(list){ return list.map(id => ITEMS[id].name).join(', '); }
+
+async function startRound(i, speak=true){
+  round = i; tries = 0; busy = true;
+  const R = ROUNDS[i], letters = [...new Set(R.p)], chosen = pick(pool(R.k), letters.length);
+  const map = Object.fromEntries(letters.map((L,j) => [L, chosen[j]]));
+  seq = Array.from({length:R.n}, (_,j) => map[R.p[j % R.p.length]]);
+  answer = seq[R.m];
+  const g = $('#garland'); g.innerHTML = '';
+  seq.forEach((id,j) => {
+    const s = document.createElement('div'); s.className = 'slot';
+    if (j === R.m){ s.classList.add('q'); s.innerHTML = '<span class="qm">?</span>'; }
+    else s.appendChild(orn(id));
+    g.appendChild(s);
+  });
+  // tři možnosti: správná, jiná z řady, jedna navíc
+  const others = chosen.filter(x => x !== answer);
+  const extra = pick(pool('mix').filter(x => !chosen.includes(x)), 1);
+  const opts = pick([answer, others[0] || extra[0], others[0] ? extra[0] : pick(pool('mix').filter(x => x!==answer && x!==extra[0]),1)[0]], 3);
+  const ch = $('#choices'); ch.innerHTML = '';
+  opts.forEach(id => {
+    const b = document.createElement('button'); b.className = 'choice'; b.dataset.id = id;
+    b.setAttribute('aria-label', ITEMS[id].name); b.appendChild(orn(id));
+    b.addEventListener('click', () => choose(b)); ch.appendChild(b);
+  });
+  dots();
+  if (speak){
+    const intro = i === 0
+      ? 'Ahoj! Zdobím stromeček řetězem. Ozdoby jdou pořád stejně dokola. Poslechni si je a řekni mi, co patří na otazník.'
+      : ['Další řetěz! Co patří na otazník?', 'Poslechni si řadu. Co chybí?', 'Tenhle je těžší. Dávej pozor!'][i % 3];
+    await coach(intro);
+    await playRow();
+  } else coach(i === 0 ? 'Ahoj! Zdobím stromeček řetězem. Ozdoby jdou pořád stejně dokola. Co patří na otazník?' : 'Co patří na otazník?', '', false);
+  busy = false;
+}
+async function playRow(withAnswer=false){
+  const slots = [...document.querySelectorAll('#garland .slot')];
+  for (let j=0;j<slots.length;j++){
+    const s = slots[j];
+    if (s.classList.contains('q') && !withAnswer){ s.animate([{transform:'scale(1)'},{transform:'scale(1.2)'},{transform:'scale(1)'}],{duration:400}); await sleep(450); continue; }
+    s.classList.add('sing'); tone(ITEMS[seq[j]].f, .32, 'triangle', .15); await sleep(380); s.classList.remove('sing');
+  }
+}
+async function choose(b){
+  if (busy || b.classList.contains('no')) return; audio();
+  const id = b.dataset.id, R = ROUNDS[round];
+  if (id === answer){
+    busy = true; document.querySelectorAll('.choice').forEach(x => x.disabled = true);
+    sfx.yes();
+    const q = document.querySelector('#garland .slot.q'); q.classList.remove('q'); q.innerHTML = ''; q.appendChild(orn(id)); q.classList.add('drop');
+    const r = q.getBoundingClientRect(); burst(r.left+r.width/2, r.top+r.height/2, 50);
+    coach(`Ano! ${cap(ITEMS[id].name)} tam patří. Poslechni si celý řetěz.`, 'ok');
+    await sleep(900); await playRow(true);
+    await decorate(id);
+    if (placed.length >= ROUNDS.length) return finish();
+    await sleep(500); startRound(round+1);
+    return;
+  }
+  tries++; sfx.no(); b.classList.add('no');
+  const before = seq.slice(Math.max(0, R.m - Math.max(R.p.length, 3)), R.m);
+  let msg = `${cap(ITEMS[id].name)} tam nepatří. Poslechni si řadu: ${names(before)}… a co dál?`;
+  if (tries >= 2){ msg = `Ještě jednou. Podívej: ${names(before)}… Ozdoba, co svítí, je ta pravá.`; }
+  busy = true; await coach(msg, 'err'); await playRow(); busy = false;
+  if (tries >= 2) document.querySelector(`.choice[data-id="${answer}"]`)?.classList.add('help');
+}
+function cap(s){ return s[0].toUpperCase() + s.slice(1); }
+async function decorate(id){
+  const n = placed.length, [x,y] = SPOTS[n], box = $('#treebox');
+  const spot = document.createElement('div'); spot.className = 'spot'; spot.style.left = x+'%'; spot.style.top = y+'%';
+  const o = orn(id); spot.appendChild(o); box.appendChild(spot); placed.push(id);
+  o.animate([{transform:'translateY(-60px) scale(.2)', opacity:0},{transform:'translateY(0) scale(1.2)', opacity:1, offset:.7},{transform:'none'}],{duration:600, easing:'ease-out'});
+  tone(1319,.25,'sine',.12); dots();
+  await sleep(700);
+}
+async function finish(){
+  $('#treebox').classList.add('ready');
+  await coach('Stromeček je ozdobený! Teď ho rozsviť. Klepni na hvězdu nahoře.', 'ok');
+}
+let litDone = false;
+async function light(){
+  if (litDone || placed.length < ROUNDS.length) return; litDone = true; audio();
+  const box = $('#treebox'); box.classList.remove('ready'); box.classList.add('lit');
+  sfx.bell(4); setTimeout(sfx.fan, 700);
+  const r = $('#star').getBoundingClientRect();
+  burst(r.left+r.width/2, r.top+r.height/2, 140);
+  setTimeout(() => burst(innerWidth*.25, innerHeight*.4, 70), 400);
+  setTimeout(() => burst(innerWidth*.75, innerHeight*.4, 70), 800);
+  snowBoost = 3;
+  await coach('Hurá! Stromeček svítí. Jste šikovní vánoční skřítci!', 'ok');
+  $('#againBtn').hidden = false;
+}
+function restart(){
+  litDone = false; placed = []; $('#againBtn').hidden = true; snowBoost = 1;
+  const box = $('#treebox'); box.classList.remove('lit','ready'); box.querySelectorAll('.spot').forEach(s => s.remove());
+  startRound(0);
+}
+
+/* ---------- sníh a konfety ---------- */
+const fx = $('#fx'), fc = fx.getContext('2d'), sc = $('#snow'), scx = sc.getContext('2d');
+const CONF = ['#ffc94a','#e2403a','#3d8bff','#2fae74','#b25cff','#ffffff'];
+let parts = [], raf = 0, flakes = [], snowBoost = 1;
+function sizeCanvases(){
+  const d = devicePixelRatio || 1;
+  for (const [cv,cx] of [[fx,fc],[sc,scx]]){ cv.width = innerWidth*d; cv.height = innerHeight*d; cx.setTransform(d,0,0,d,0,0); }
+  flakes = Array.from({length: Math.round(innerWidth*innerHeight/9000)}, () => ({ x:Math.random()*innerWidth, y:Math.random()*innerHeight, r:Math.random()*2.4+.6, s:Math.random()*.6+.3, w:Math.random()*6.28 }));
+  if (reduce) drawSnow();
+}
+function drawSnow(){
+  scx.clearRect(0,0,innerWidth,innerHeight); scx.fillStyle = 'rgba(255,255,255,.8)';
+  for (const f of flakes){
+    if (!reduce){ f.y += f.s*snowBoost; f.w += .01; f.x += Math.sin(f.w)*.3; if (f.y > innerHeight+3){ f.y = -3; f.x = Math.random()*innerWidth; } }
+    scx.beginPath(); scx.arc(f.x,f.y,f.r,0,7); scx.fill();
+  }
+  if (!reduce) requestAnimationFrame(drawSnow);
+}
+function burst(x,y,n=60){
+  for (let i=0;i<n;i++) parts.push({ x, y, vx:(Math.random()-.5)*11, vy:-Math.random()*11-3, g:.28, life:80+Math.random()*50, c:CONF[i%CONF.length], s:4+Math.random()*5, r:Math.random()*6, vr:(Math.random()-.5)*.35 });
+  if (raf) return;
+  const tick = () => {
+    fc.clearRect(0,0,innerWidth,innerHeight);
+    parts = parts.filter(p => --p.life > 0);
+    for (const p of parts){ p.vy += p.g; p.x += p.vx; p.y += p.vy; p.r += p.vr; fc.globalAlpha = Math.min(1,p.life/30); fc.fillStyle = p.c; fc.save(); fc.translate(p.x,p.y); fc.rotate(p.r); fc.fillRect(-p.s/2,-p.s,p.s,p.s*2); fc.restore(); }
+    fc.globalAlpha = 1;
+    if (parts.length) raf = requestAnimationFrame(tick); else { raf = 0; fc.clearRect(0,0,innerWidth,innerHeight); }
+  };
+  raf = requestAnimationFrame(tick);
+}
+
+/* ---------- start ---------- */
+['red','star','blue','bell'].forEach(id => $('#introHero').appendChild(orn(id)));
+$('#startBtn').addEventListener('click', () => { audio(); sfx.bell(3); $('#intro').hidden = true; setTimeout(() => startRound(0), 500); });
+$('#coach').addEventListener('click', async () => { if (busy) return; audio(); busy = true; await say(lastLine); await playRow(); busy = false; });
+$('#star').addEventListener('click', light);
+$('#againBtn').addEventListener('click', restart);
+$('#soundBtn').addEventListener('click', e => {
+  soundOn = !soundOn; e.currentTarget.textContent = soundOn ? '🔊' : '🔇';
+  e.currentTarget.setAttribute('aria-label', soundOn ? 'Vypnout zvuk' : 'Zapnout zvuk');
+  if (!soundOn) try { speechSynthesis.cancel(); } catch(_){}
+});
+addEventListener('resize', layout);
+layout(); startRound(0, false); busy = false;
+if (!reduce) drawSnow();
+})();
+</script>
+
+</html>
