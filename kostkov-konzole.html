@@ -171,7 +171,7 @@ function kartaHostu() {
   function kresli() {
     const q = filtr.value.trim().toLowerCase();
     const radky = Object.entries(hoste).filter(([, h]) => !q || (h.cele + ' ' + h.skola + ' ' + h.login).toLowerCase().includes(q))
-      .sort((a, b) => (a[1].skola || '').localeCompare(b[1].skola || '', 'cs') || (a[1].cele || '').localeCompare(b[1].cele || '', 'cs'));
+      .sort((a, b) => (a[1].skola || '').localeCompare(b[1].skola || '', 'cs') || (a[1].cele || '').localeCompare(b[1].cele || '', 'cs', { numeric: true }));
     tabulka.innerHTML = ''; karticky.innerHTML = '';
     if (!radky.length) { tabulka.append(el('p', Object.keys(hoste).length ? 'Nic nenalezeno.' : 'Zatím žádné účty.', 'prazdne')); return; }
     const t = el('table'); t.innerHTML = '<thead><tr><th>Žák</th><th>Ve hře</th><th>Škola</th><th>Jméno k přihlášení</th><th>Kód</th><th>Založeno</th><th></th></tr></thead>';
