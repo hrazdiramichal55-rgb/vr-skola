@@ -51,7 +51,7 @@ import { ukazUkoly } from './kostkov-ukoly.js';
 const NX = VELIKOST_SVETA, NZ = VELIKOST_SVETA, NY = 40, CH = 16, NCX = NX / CH, NCZ = NZ / CH, MORE = 9;
 const KLIC = 'vr-skola-kostkov-v1';
 const VERZE_PREZITI = 2;
-const VERZE_HRY = '3.2 · 1. 12. 2026';   // zvyšovat při každém nahrání na web (je vidět v Nastavení a u stolu)   // 2 = Přežití od doby ledové; starší uložené hry začnou Přežití znovu (stavby zůstanou)
+const VERZE_HRY = '3.3 · 17. 12. 2026';   // zvyšovat při každém nahrání na web (je vidět v Nastavení a u stolu)   // 2 = Přežití od doby ledové; starší uložené hry začnou Přežití znovu (stavby zůstanou)
 const PLOCHA = NX * NZ / 4096;                             // kolikrát je svět větší než původní 64 × 64
 const STUL = { y: 0.78, z: -0.9, meritko: 1.2 / NX };   // stůl se světem širokým 1,2 m
 const OTOCENI = Math.PI / 6;                               // gravitaci, skok a rychlost nastavují děti v Dílně (Pravidla)

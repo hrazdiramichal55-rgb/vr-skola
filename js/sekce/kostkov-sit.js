@@ -1,7 +1,8 @@
 // =====================================================================
 //  KOSTKOV – HRA SPOLU (více hráčů přes Firebase)
 //
-//  Každý se přihlásí školním účtem Google (@zsostrovum.cz).
+//  Každý se přihlásí školním účtem Google (@zsostrovum.cz). Žáci z jiných
+//  škol jménem a kódem – účet jim založí učitel v konzoli (hoste/{uid}).
 //  Společné světy zakládají jen učitelé (seznam „ucitele“ v databázi
 //  spravuje superadmin v konzoli kostkov-konzole.html). Žáci se připojí
 //  kódem. Učitel, který svět založil (a superadmin), je jeho správce:
@@ -84,9 +85,70 @@ export async function nactiFirebase() {
   fb = { ...auth, ...db, auth: auth.getAuth(aplikace), db: db.getDatabase(aplikace) };
   return fb;
 }
+// ---------- žáci z jiných škol (hosté) ----------
+// Učitel jim v konzoli založí účet: přihlašovací jméno + kód. Ve Firebase je to účet
+// e-mail/heslo s vymyšleným e-mailem login@HOST_DOMENA (nikam se neposílá).
+// Do hry je pustí jen záznam hoste/{uid}, který smí zapsat jen učitel (pravidla DB).
+export const HOST_DOMENA = 'hoste.kostkov-skola.firebaseapp.com';
+export const jeHost = (u) => !!u?.email?.toLowerCase().endsWith('@' + HOST_DOMENA);
+const bezDiakritiky = (t) => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '');
+// co žák napíše do pole „Jméno“ → přihlašovací jméno (malá písmena, bez háčků, tečky místo mezer)
+export const upravLogin = (t) => bezDiakritiky(t).toLowerCase().trim().replace(/\s+/g, '.').replace(/[^a-z0-9.]/g, '').replace(/\.{2,}/g, '.').replace(/^\.|\.$/g, '').slice(0, 30);
+export const upravKod = (t) => bezDiakritiky(t).toLowerCase().replace(/\s+/g, '');
+const SLOVA_KODU = ['krtek', 'liska', 'sova', 'jezek', 'rys', 'vlk', 'mlok', 'bobr', 'datel', 'jelen', 'srna', 'zajic', 'vydra', 'mamut', 'kapr', 'sumec', 'buk', 'dub', 'lipa', 'smrk', 'skala', 'potok', 'kamen', 'mech', 'houba', 'luna', 'hvezda', 'mrak'];
+export const novyKodHosta = () => {
+  let k = SLOVA_KODU[Math.floor(Math.random() * SLOVA_KODU.length)];
+  while (k.length < 7) k += Math.floor(Math.random() * 10);
+  return k;
+};
+// jméno do hry: „Jan Novák“ → „Jan N.“ (stejně jako u školních účtů)
+export const kratkeJmeno = (t) => krestniJmeno({ displayName: t });
+// druhá instance Firebase, ať se učitel při zakládání účtu neodhlásí
+async function druhaAuth() {
+  const f = await nactiFirebase();
+  const app = await import(`https://www.gstatic.com/firebasejs/${VERZE_SDK}/firebase-app.js`);
+  const druha = app.getApps().find((a) => a.name === 'zakladani') || app.initializeApp(FIREBASE, 'zakladani');
+  return { f, a: f.getAuth(druha) };
+}
+// založí účet hosta (jen učitel); vrací { uid, login, kod, j, skola }
+export async function zalozHosta(ucitel, celeJmeno, skola, prani) {
+  const { f, a } = await druhaAuth();
+  const zaklad = upravLogin(prani || celeJmeno) || 'zak';
+  const kod = novyKodHosta();
+  let login = zaklad, uzivatel = null;
+  for (let i = 2; i < 40 && !uzivatel; i++) {
+    try { uzivatel = (await f.createUserWithEmailAndPassword(a, login + '@' + HOST_DOMENA, kod)).user; }
+    catch (e) { if (e.code !== 'auth/email-already-in-use') throw e; login = zaklad + i; }
+  }
+  if (!uzivatel) throw new Error('Přihlašovací jméno je obsazené, zkus jiné.');
+  const zaznam = { j: kratkeJmeno(celeJmeno), cele: String(celeJmeno).trim().slice(0, 60), login, kod, skola: String(skola || '').trim().slice(0, 60), zalozil: ucitel.uid, cas: f.serverTimestamp() };
+  try { await f.set(f.ref(f.db, 'hoste/' + uzivatel.uid), zaznam); }
+  catch (e) { await uzivatel.delete().catch(() => {}); throw e; }
+  await f.signOut(a);
+  return { uid: uzivatel.uid, ...zaznam };
+}
+// zruší účet hosta: smaže záznam (tím ho Kostkov nepustí) a zkusí smazat i účet ve Firebase
+export async function zrusHosta(uid, h) {
+  const { f, a } = await druhaAuth();
+  await f.remove(f.ref(f.db, 'hoste/' + uid));
+  try { const x = await f.signInWithEmailAndPassword(a, h.login + '@' + HOST_DOMENA, h.kod); await x.user.delete(); } catch (e) {}
+  await f.signOut(a).catch(() => {});
+}
+// nový kód pro hosta (zapomněl ho)
+export async function novyKodProHosta(uid, h) {
+  const { f, a } = await druhaAuth();
+  const kod = novyKodHosta();
+  const x = await f.signInWithEmailAndPassword(a, h.login + '@' + HOST_DOMENA, h.kod);
+  await f.updatePassword(x.user, kod);
+  await f.signOut(a);
+  await f.set(f.ref(f.db, 'hoste/' + uid + '/kod'), kod);
+  return kod;
+}
+
 // role přihlášeného: { ucitel, superadmin }
 export async function zjistiRoli(u) {
   const f = await nactiFirebase();
+  if (jeHost(u)) return { ucitel: false, superadmin: false };
   const superadmin = u.email?.toLowerCase() === SUPERADMIN;
   let ucitel = superadmin;
   if (!ucitel) { try { ucitel = (await f.get(f.ref(f.db, 'ucitele/' + klicEmailu(u.email)))).exists(); } catch (e) {} }
@@ -241,6 +303,13 @@ export function vytvorSit(api) {
   }
   async function zpracujUzivatele(u) {
     if (!u) { uzivatel = null; return; }
+    if (jeHost(u)) {                                 // žák z jiné školy: účet musí mít záznam od učitele
+      let h = null;
+      try { h = (await fb.get(fb.ref(fb.db, 'hoste/' + u.uid))).val(); } catch (e) {}
+      if (!h) { chyba = 'Tento účet už neplatí. Požádej učitele o nový.'; await fb.signOut(fb.auth); uzivatel = null; return; }
+      uzivatel = u; jmeno = h.j || 'Hráč'; role = { ucitel: false, superadmin: false };
+      return;
+    }
     if (!u.email?.toLowerCase().endsWith('@' + DOMENA) || !u.emailVerified) {
       chyba = 'Přihlas se školním účtem @' + DOMENA + '. Jiné účty Kostkov nepustí.';
       await fb.signOut(fb.auth); uzivatel = null; return;
@@ -256,9 +325,27 @@ export function vytvorSit(api) {
       api.nastavOtazky?.(o);
     } catch (e) {}
   }
+  // přihlášení jménem a kódem (žáci z jiných škol)
+  async function prihlasitKodem(login, kod) {
+    login = upravLogin(login); kod = upravKod(kod);
+    if (!login || !kod) { chyba = 'Napiš jméno i kód od učitele.'; vykresli(); return; }
+    chyba = ''; prace = 'Přihlašuji…'; vykresli();
+    try {
+      const f = await nactiFirebase();
+      const v = await f.signInWithEmailAndPassword(f.auth, login + '@' + HOST_DOMENA, kod);
+      await zpracujUzivatele(v.user);
+    } catch (e) {
+      chyba = ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email'].includes(e.code) ? 'Jméno nebo kód nesedí. Zkontroluj je na kartičce od učitele.'
+        : e.code === 'auth/too-many-requests' ? 'Moc pokusů. Počkej chvilku a zkus to znovu.'
+        : e.code === 'auth/operation-not-allowed' ? 'Přihlašování jménem a kódem ještě není zapnuté. Řekni to učiteli.'
+        : 'Přihlášení se nepovedlo (' + (e.code || e.message) + ').';
+    }
+    prace = ''; vykresli();
+  }
   async function odhlasit() {
     await opustSvet();
     if (fb) await fb.signOut(fb.auth);
+    jmeno = '';
     uzivatel = null; role = { ucitel: false, superadmin: false }; vykresli();
   }
   // po návratu z přesměrování (Quest) a když už je uživatel přihlášený z dřívějška
@@ -621,8 +708,20 @@ export function vytvorSit(api) {
     const p = el('div', '', 'ks-panel');
     p.append(el('h2', 'Hrát spolu'));
     if (!uzivatel) {
-      p.append(el('p', `Ve společném světě stavíte všichni najednou a vidíte se navzájem. Přihlas se školním účtem Google (@${DOMENA}).`));
+      p.append(el('p', 'Ve společném světě stavíte všichni najednou a vidíte se navzájem.'));
+      p.append(el('h3', 'Žáci ZŠ Ostrov u Macochy'));
+      p.append(el('p', `Přihlas se školním účtem Google (@${DOMENA}).`, 'ks-mala'));
       p.append(tl('Přihlásit se školním účtem', prihlasit, 'hl'));
+      p.append(el('h3', 'Žáci z jiných škol'));
+      p.append(el('p', 'Napiš jméno a kód z kartičky, kterou ti dal učitel.', 'ks-mala'));
+      const login = el('input', '', 'jmeno'); login.placeholder = 'Jméno, např. jan.novak'; login.setAttribute('aria-label', 'Přihlašovací jméno');
+      login.autocomplete = 'username'; login.autocapitalize = 'none'; login.spellcheck = false;
+      const kodH = el('input', '', 'jmeno'); kodH.type = 'password'; kodH.placeholder = 'Kód'; kodH.setAttribute('aria-label', 'Kód');
+      kodH.autocomplete = 'current-password'; kodH.autocapitalize = 'none';
+      const odeslat = () => prihlasitKodem(login.value, kodH.value);
+      for (const v of [login, kodH]) v.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') odeslat(); };
+      const rk = el('div', '', 'ks-radek'); rk.append(login, kodH);
+      p.append(rk, tl('Přihlásit se jménem a kódem', odeslat));
       p.append(el('p', 'Do hry se ukládá jen tvoje křestní jméno a první písmeno příjmení. E-mail ostatní neuvidí.', 'ks-mala'));
     } else if (!svet) {
       p.append(el('p', `Přihlášen(a): ${jmeno}` + (role.superadmin ? ' · superadmin' : role.ucitel ? ' · učitel' : '')));
@@ -662,7 +761,7 @@ export function vytvorSit(api) {
   }
 
   // klávesy v okně nepatří hře
-  const priKlavese = (e) => { if (!okno.hidden) { e.stopPropagation(); if (e.key === 'Escape') zavriOkno(); } };
+  const priKlavese = (e) => { if (!okno.hidden) { if (e.target.tagName === 'INPUT' && e.key !== 'Escape') return; e.stopPropagation(); if (e.key === 'Escape') zavriOkno(); } };
   window.addEventListener('keydown', priKlavese, true);
   zkusDrivejsiPrihlaseni();
 

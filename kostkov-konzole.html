@@ -58,6 +58,19 @@ details summary{cursor:pointer;font-weight:600}
 .chyba{color:var(--pozor)}
 .mapa{display:block;width:min(100%,520px);aspect-ratio:1;image-rendering:pixelated;border:1px solid var(--linka);border-radius:10px;background:#1d3a24}
 .prazdne{color:var(--muted);font-style:italic}
+.hoste{display:flex;flex-direction:column;gap:10px}
+.hoste h2{margin:0}
+code{font:600 14px ui-monospace,monospace}
+.karticky{display:none}
+@media print{
+  body.tisk-hostu{background:#fff;color:#000}
+  body.tisk-hostu header, body.tisk-hostu .karta:not(.hoste), body.tisk-hostu .hoste > :not(.karticky){display:none!important}
+  body.tisk-hostu .karta{border:0;padding:0;background:#fff}
+  body.tisk-hostu .karticky{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .karticka{display:flex;flex-direction:column;gap:4px;border:1.5px dashed #000;border-radius:10px;padding:12px;break-inside:avoid;font-size:15px;color:#000}
+  .karticka b{font-size:17px}
+  .karticka .mala{color:#333}
+}
 </style>
 </head>
 <body>
@@ -69,7 +82,7 @@ details summary{cursor:pointer;font-weight:600}
   <div id="obsah"><div class="karta"><p>Načítám…</p></div></div>
 </main>
 <script type="module">
-import { nactiFirebase, zjistiRoli, spravaSveta, zalozSvetUcitele, klicEmailu, krestniJmeno, DOMENA, SUPERADMIN, VELIKOST_SVETA, zebricek, VELIKOST_TYMU } from './js/sekce/kostkov-sit.js';
+import { nactiFirebase, zjistiRoli, spravaSveta, zalozSvetUcitele, klicEmailu, krestniJmeno, DOMENA, SUPERADMIN, VELIKOST_SVETA, zebricek, VELIKOST_TYMU, zalozHosta, zrusHosta, novyKodProHosta } from './js/sekce/kostkov-sit.js';
 import { OBJEVY, PORADI_OBJEVU, VEKY, PREDMETY } from './js/sekce/kostkov-objevy-data.js';
 import { nactiDilnu } from './js/sekce/kostkov-dilna.js';
 
@@ -117,7 +130,74 @@ function vykresli() {
   const o = $('#obsah'); o.innerHTML = '';
   if (role.superadmin) o.append(kartaUcitelu());
   o.append(kartaSvetu());
+  o.append(kartaHostu());
   o.append(kartaOtazek());
+}
+
+// ---------- žáci z jiných škol (účty se jménem a kódem) ----------
+function kartaHostu() {
+  const k = el('section', '', 'karta hoste');
+  k.append(el('h2', 'Žáci z jiných škol'),
+    el('p', 'Žák z jiné školy nemá školní účet @' + DOMENA + '. Založ mu tu účet: ve hře klikne na „Hrát spolu“ a přihlásí se jménem a kódem. Pak se připojí kódem světa jako ostatní. Ve hře ostatní uvidí jen křestní jméno a první písmeno příjmení.', 'mala'));
+  const skola = el('input'); skola.placeholder = 'Škola, např. ZŠ Sloup'; skola.setAttribute('aria-label', 'Škola'); skola.maxLength = 60;
+  try { skola.value = localStorage.getItem('kostkov-hoste-skola') || ''; } catch (e) {}
+  const jmena = el('textarea'); jmena.rows = 5; jmena.placeholder = 'Jméno a příjmení žáka, každý na nový řádek\nJan Novák\nEva Svobodová';
+  jmena.setAttribute('aria-label', 'Jména žáků'); jmena.style.cssText = 'width:100%;font:inherit;color:var(--fg);background:var(--pole);border:1.5px solid var(--linka);border-radius:9px;padding:7px 10px';
+  const zprava = el('p', '', 'mala');
+  const zalozit = tl('Založit účty', async () => {
+    const seznam = jmena.value.split('\n').map((x) => x.trim()).filter(Boolean);
+    if (!seznam.length) { zprava.textContent = 'Napiš aspoň jedno jméno.'; return; }
+    try { localStorage.setItem('kostkov-hoste-skola', skola.value.trim()); } catch (e) {}
+    zalozit.disabled = true;
+    const chyby = [];
+    for (let i = 0; i < seznam.length; i++) {
+      zprava.textContent = `Zakládám ${i + 1} z ${seznam.length}…`;
+      try { await zalozHosta(u, seznam[i], skola.value); }
+      catch (e) { chyby.push(seznam[i] + ' (' + (e.code === 'auth/operation-not-allowed' ? 've Firebase není zapnuté přihlášení e-mailem a heslem' : e.code || e.message) + ')'); }
+    }
+    zalozit.disabled = false;
+    if (chyby.length) zprava.textContent = 'Nepovedlo se: ' + chyby.join(', ');
+    else { zprava.textContent = 'Hotovo. Jména a kódy jsou v tabulce níž – můžeš je vytisknout.'; jmena.value = ''; }
+  }, 'hl');
+  const tlacitka = el('div', '', 'radek');
+  k.append(skola, jmena, tlacitka, zprava);
+  tlacitka.append(zalozit, tl('Vytisknout kartičky', () => { document.body.classList.add('tisk-hostu'); window.print(); document.body.classList.remove('tisk-hostu'); }));
+  const filtr = el('input'); filtr.placeholder = 'Hledat jméno nebo školu'; filtr.setAttribute('aria-label', 'Hledat žáka');
+  const tabulka = el('div', '', 'tabulka');
+  const karticky = el('div', '', 'karticky');
+  k.append(filtr, tabulka, karticky);
+  let hoste = {};
+  const adresa = 'zsostrovum.github.io/kostkov';
+  function kresli() {
+    const q = filtr.value.trim().toLowerCase();
+    const radky = Object.entries(hoste).filter(([, h]) => !q || (h.cele + ' ' + h.skola + ' ' + h.login).toLowerCase().includes(q))
+      .sort((a, b) => (a[1].skola || '').localeCompare(b[1].skola || '', 'cs') || (a[1].cele || '').localeCompare(b[1].cele || '', 'cs'));
+    tabulka.innerHTML = ''; karticky.innerHTML = '';
+    if (!radky.length) { tabulka.append(el('p', Object.keys(hoste).length ? 'Nic nenalezeno.' : 'Zatím žádné účty.', 'prazdne')); return; }
+    const t = el('table'); t.innerHTML = '<thead><tr><th>Žák</th><th>Ve hře</th><th>Škola</th><th>Jméno k přihlášení</th><th>Kód</th><th>Založeno</th><th></th></tr></thead>';
+    const b = el('tbody');
+    for (const [uid, h] of radky) {
+      const tr = el('tr');
+      [h.cele, h.j, h.skola || '–'].forEach((v) => tr.append(el('td', v)));
+      const tdL = el('td'); tdL.append(el('code', h.login)); tr.append(tdL);
+      const tdK = el('td'); tdK.append(el('code', h.kod)); tr.append(tdK);
+      tr.append(el('td', cas(h.cas)));
+      const tdA = el('td'); tdA.className = 'radek';
+      tdA.append(
+        tl('Nový kód', async () => { try { await novyKodProHosta(uid, h); } catch (e) { alert('Nepovedlo se (' + (e.code || e.message) + ').'); } }),
+        tl('Zrušit účet', async () => { if (!confirm('Zrušit účet ' + h.cele + '? Žák se už nepřihlásí. Jeho stavby ve světech zůstanou.')) return; try { await zrusHosta(uid, h); } catch (e) { alert('Nepovedlo se (' + (e.code || e.message) + ').'); } }, 'nebezpecne'));
+      tr.append(tdA); b.append(tr);
+      const kt = el('div', '', 'karticka');
+      kt.append(el('b', 'Kostkov – hra spolu'), el('span', h.cele + (h.skola ? ' · ' + h.skola : '')),
+        el('span', 'Jméno: ' + h.login), el('span', 'Kód: ' + h.kod), el('span', 'Otevři ' + adresa + ', klikni na „Hrát spolu“ a přihlas se jménem a kódem.', 'mala'));
+      karticky.append(kt);
+    }
+    t.append(b); tabulka.append(t);
+  }
+  filtr.oninput = kresli;
+  posluchaci.push(f.onValue(f.ref(f.db, 'hoste'), (s) => { hoste = s.val() || {}; kresli(); },
+    (e) => { tabulka.textContent = 'Účty nejde načíst (' + e.message + '). Jsou ve Firebase nahraná nová pravidla?'; }));
+  return k;
 }
 
 // ---------- superadmin: učitelé ----------
